@@ -21,61 +21,63 @@
 else
 {
     <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/30 overflow-hidden">
-        <table class="w-full text-left border-collapse">
-            <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold">
-                <tr>
-                    <th class="p-4 font-semibold text-center w-20">@L["Category_STT"]</th>
-                    <th class="p-4 font-semibold text-center w-16">@L["Category_ID"]</th>
-                    <th class="p-4 font-semibold">@L["Category_Name_Header"]</th>
-                    <th class="p-4 font-semibold">@L["Category_Description_Header"]</th>
-                    <th class="p-4 font-semibold text-center w-48">@L["Category_Status_Header"]</th>
-                    <th class="p-4 font-semibold text-center w-36">@L["Category_Actions_Header"]</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!_categories.Any())
-                {
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold">
                     <tr>
-                        <td colspan="6" class="p-8 text-center text-on-surface-variant">@L["Category_No_Data"]</td>
+                        <th class="p-4 font-semibold text-center w-20 whitespace-nowrap">@L["Category_STT"]</th>
+                        <th class="p-4 font-semibold text-center w-16 whitespace-nowrap">@L["Category_ID"]</th>
+                        <th class="p-4 font-semibold whitespace-nowrap">@L["Category_Name_Header"]</th>
+                        <th class="p-4 font-semibold whitespace-nowrap">@L["Category_Description_Header"]</th>
+                        <th class="p-4 font-semibold text-center w-48 whitespace-nowrap">@L["Category_Status_Header"]</th>
+                        <th class="p-4 font-semibold text-center w-36 whitespace-nowrap">@L["Category_Actions_Header"]</th>
                     </tr>
-                }
-                @foreach (var cat in _categories)
-                {
-                    <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
-                        <td class="p-4 text-center font-bold text-primary">@cat.SortOrder</td>
-                        <td class="p-4 text-center text-on-surface-variant">#@cat.Id</td>
-                        <td class="p-4 font-label-bold text-on-background">
-                            <div>@cat.DisplayName</div>
-                            @if (!string.IsNullOrEmpty(cat.NameEn) && System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "en")
-                            {
-                                <div class="text-xs text-on-surface-variant/70 italic">EN: @cat.NameEn</div>
-                            }
-                        </td>
-                        <td class="p-4 text-on-surface-variant">@cat.DisplayDescription</td>
-                        <td class="p-4 text-center">
-                            <button class="inline-flex items-center justify-center px-3 py-1.5 rounded text-xs font-bold transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap @(cat.IsActive ? "bg-success-green/10 text-success-green border border-success-green/20 hover:bg-success-green/20" : "bg-error-container/20 text-error border border-error/20 hover:bg-error-container/30")"
-                                    disabled="@_togglingCategoryIds.Contains(cat.Id)"
-                                    title="@(cat.IsActive ? L["Category_Status_Toggle_To_Inactive"] : L["Category_Status_Toggle_To_Active"])"
-                                    @onclick="() => ToggleStatusAsync(cat)">
-                                @if (_togglingCategoryIds.Contains(cat.Id))
+                </thead>
+                <tbody>
+                    @if (!_categories.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="p-8 text-center text-on-surface-variant">@L["Category_No_Data"]</td>
+                        </tr>
+                    }
+                    @foreach (var cat in _categories)
+                    {
+                        <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
+                            <td class="p-4 text-center font-bold text-primary">@cat.SortOrder</td>
+                            <td class="p-4 text-center text-on-surface-variant">#@cat.Id</td>
+                            <td class="p-4 font-label-bold text-on-background">
+                                <div>@cat.DisplayName</div>
+                                @if (!string.IsNullOrEmpty(cat.NameEn) && System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "en")
                                 {
-                                    <span class="material-symbols-outlined animate-spin text-[14px] mr-1" data-icon="progress_activity">progress_activity</span>
+                                    <div class="text-xs text-on-surface-variant/70 italic">EN: @cat.NameEn</div>
                                 }
-                                <span>@(cat.IsActive ? L["Category_Active"] : L["Category_Inactive"])</span>
-                            </button>
-                        </td>
-                        <td class="p-4 text-center space-x-2">
-                            <button class="text-primary hover:bg-primary-container p-2 rounded-full transition-colors" title="@L["Category_Edit_Tooltip"]" @onclick="() => OpenEditModal(cat)">
-                                <span class="material-symbols-outlined text-[20px]" data-icon="edit">edit</span>
-                            </button>
-                            <button class="text-error hover:bg-error-container p-2 rounded-full transition-colors" title="@L["Category_Delete_Tooltip"]" @onclick="() => ConfirmDelete(cat)">
-                                <span class="material-symbols-outlined text-[20px]" data-icon="delete">delete</span>
-                            </button>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+                            </td>
+                            <td class="p-4 text-on-surface-variant">@cat.DisplayDescription</td>
+                            <td class="p-4 text-center">
+                                <button class="inline-flex items-center justify-center px-3 py-1.5 rounded text-xs font-bold transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap @(cat.IsActive ? "bg-success-green/10 text-success-green border border-success-green/20 hover:bg-success-green/20" : "bg-error-container/20 text-error border border-error/20 hover:bg-error-container/30")"
+                                        disabled="@_togglingCategoryIds.Contains(cat.Id)"
+                                        title="@(cat.IsActive ? L["Category_Status_Toggle_To_Inactive"] : L["Category_Status_Toggle_To_Active"])"
+                                        @onclick="() => ToggleStatusAsync(cat)">
+                                    @if (_togglingCategoryIds.Contains(cat.Id))
+                                    {
+                                        <span class="material-symbols-outlined animate-spin text-[14px] mr-1" data-icon="progress_activity">progress_activity</span>
+                                    }
+                                    <span>@(cat.IsActive ? L["Category_Active"] : L["Category_Inactive"])</span>
+                                </button>
+                            </td>
+                            <td class="p-4 text-center space-x-2 whitespace-nowrap">
+                                <button class="text-primary hover:bg-primary-container p-2 rounded-full transition-colors inline-flex items-center justify-center" title="@L["Category_Edit_Tooltip"]" @onclick="() => OpenEditModal(cat)">
+                                    <span class="material-symbols-outlined text-[20px]" data-icon="edit">edit</span>
+                                </button>
+                                <button class="text-error hover:bg-error-container p-2 rounded-full transition-colors inline-flex items-center justify-center" title="@L["Category_Delete_Tooltip"]" @onclick="() => ConfirmDelete(cat)">
+                                    <span class="material-symbols-outlined text-[20px]" data-icon="delete">delete</span>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 

@@ -18,6 +18,7 @@ public class MenuItemService : IMenuItemService
     public async Task<List<MenuItemDto>> GetAllAsync()
     {
         return await _context.MenuItems
+            .AsNoTracking()
             .Include(mi => mi.Category)
             .Include(mi => mi.MenuItemModifierGroups)
                 .ThenInclude(mmg => mmg.ModifierGroup)
@@ -32,6 +33,7 @@ public class MenuItemService : IMenuItemService
         // Global Query Filter automatically filters out IsDeleted == true.
         // We explicitly check IsActive == true here for menu ordering.
         return await _context.MenuItems
+            .AsNoTracking()
             .Include(mi => mi.Category)
             .Include(mi => mi.MenuItemModifierGroups)
                 .ThenInclude(mmg => mmg.ModifierGroup)
@@ -45,6 +47,7 @@ public class MenuItemService : IMenuItemService
     public async Task<MenuItemDto?> GetByIdAsync(int id)
     {
         var mi = await _context.MenuItems
+            .AsNoTracking()
             .Include(mi => mi.Category)
             .Include(mi => mi.MenuItemModifierGroups)
                 .ThenInclude(mmg => mmg.ModifierGroup)

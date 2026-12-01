@@ -2,12 +2,13 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
+using Restaurant.Domain.Common;
 
 namespace Restaurant.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/v1/reports")]
-[AllowAnonymous]
+[Authorize(Roles = SystemConstants.Roles.AdminOrManager)]
 public class ReportsController : ControllerBase
 {
     private readonly IReportService _reportService;

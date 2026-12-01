@@ -16,12 +16,12 @@
     <PosHeader />
 
     <!-- Main Workspace: Strict 85% / 15% Unified Layout -->
-    <div class="flex flex-1 overflow-hidden bg-surface-low p-4 gap-4">
+    <div class="flex flex-1 overflow-hidden bg-surface-low p-3 gap-3">
         
         <!-- Left Section (85% width): Areas & Table Floorplan Canvas / Grid -->
-        <main class="w-[85%] flex flex-col bg-surface rounded-2xl border border-outline-variant p-5 shadow-sm overflow-hidden">
+        <main class="w-[85%] flex flex-col bg-surface rounded-2xl border border-outline-variant p-3.5 shadow-sm overflow-hidden min-w-0">
             <!-- Area Tabs & View Switcher -->
-            <div class="flex items-center justify-between gap-2 overflow-x-auto pb-3 mb-4 border-b border-outline-variant shrink-0">
+            <div class="flex items-center justify-between gap-2 overflow-x-auto pb-2 mb-2 border-b border-outline-variant shrink-0">
                 <div class="flex items-center gap-2 overflow-x-auto">
                     <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mr-2 shrink-0 flex items-center gap-1">
                         <span class="material-symbols-outlined text-base">map</span>
@@ -73,13 +73,13 @@
 
                     <div class="flex items-center bg-surface-high p-1 border border-outline-variant rounded-xl text-xs font-bold">
                         <button class="px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 @(ViewMode == "Canvas" ? "bg-primary text-on-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                                @onclick='() => ViewMode = "Canvas"'
+                                @onclick='() => SetViewMode("Canvas")'
                                 title="Xem trực quan theo vị trí sơ đồ bàn">
                             <span class="material-symbols-outlined text-[16px]">dashboard</span>
                             <span>Sơ Đồ Bàn</span>
                         </button>
                         <button class="px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1 @(ViewMode == "Grid" ? "bg-primary text-on-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                                @onclick='() => ViewMode = "Grid"'
+                                @onclick='() => SetViewMode("Grid")'
                                 title="Xem danh sách bàn dạng thẻ lưới">
                             <span class="material-symbols-outlined text-[16px]">grid_view</span>
                             <span>Dạng Lưới</span>
@@ -89,7 +89,7 @@
             </div>
 
             <!-- Main Content Area -->
-            <div class="flex-1 overflow-hidden relative flex flex-col items-center justify-center">
+            <div class="flex-1 overflow-hidden relative flex flex-col items-center justify-center min-h-0">
                 @if (IsLoading)
                 {
                     <div class="flex items-center justify-center h-full gap-3 text-on-surface-variant">
@@ -108,39 +108,26 @@
                 {
                     var bgUrl = !string.IsNullOrEmpty(CustomFloorplanUrl) ? CustomFloorplanUrl : "images/restaurant_floorplan.svg";
 
-                    <!-- 2D Interactive Canvas Floorplan - Auto-fit entire viewport with 0 scrollbars -->
-                    <div class="w-full h-full flex items-center justify-center bg-surface-high/20 border border-outline-variant/40 rounded-2xl p-2 select-none overflow-hidden"
-                         @onclick="DeselectTable">
-                        <div class="relative w-full h-full max-w-[1240px] max-h-[720px] aspect-[1240/720] flex items-center justify-center">
-                            <svg viewBox="0 0 1240 720" class="w-full h-full select-none" preserveAspectRatio="xMidYMid meet">
-                                <!-- Architectural Floor Plan Background -->
-                                @if (ShowFloorplanBackground)
-                                {
-                                    <image href="@bgUrl" x="0" y="0" width="1240" height="720" opacity="0.9" preserveAspectRatio="none" />
-                                }
-
-                                @foreach (var table in FilteredTables)
-                                {
-                                    var isSelected = SelectedTable?.TableId == table.TableId;
-                                    var shapeClass = table.Shape == 0 ? "rounded-full" : "rounded-2xl";
-                                    var statusClass = GetStatusBadgeClass(table.Status);
-                                    var (posX, posY, width, height) = GetTableCoordinates(table);
-
-                                    <foreignObject x="@posX" y="@posY" width="@width" height="@height" class="overflow-visible">
-                                        <div xmlns="http://www.w3.org/1999/xhtml"
-                                             class="w-full h-full select-none flex flex-col items-center justify-center cursor-pointer transition-all hover:scale-[1.05] hover:shadow-xl shadow-md p-1.5 text-center border-2 @shapeClass @statusClass @(isSelected ? "ring-4 ring-primary ring-offset-2 z-20" : "z-10")"
-                                             @onclick="() => SelectTableCard(table)"
-                                             @onclick:stopPropagation="true"
-                                             @ondblclick="() => OpenTableOrder(table)">
-                                            
-                                            <span class="font-black text-sm md:text-base leading-tight truncate max-w-full">@table.TableName</span>
-                                            <span class="text-xs font-bold opacity-85 mt-1">👤 @table.Capacity chỗ</span>
-                                        </div>
-                                    </foreignObject>
-                                }
-                            </svg>
-                        </div>
-                    </div>
+                    <TableMapView
+                        Tables="@_posMapTables"
+                        SelectedAreaId="@SelectedAreaId"
+                        SelectedTableId="@SelectedTable?.TableId"
+                        IsEditMode="false"
+                        IsPosMode="true"
+                        ShowBackground="@ShowFloorplanBackground"
+                        BackgroundUrl="@bgUrl"
+                        ContainerId="pos-floorplan-container"
+                        ScalerId="pos-floorplan-scaler"
+                        CanvasId="pos-floorplan-canvas"
+                        OnTableClick="@(item => {
+                            var t = Tables.FirstOrDefault(x => x.TableId == item.Id);
+                            if (t != null) SelectTableCard(t);
+                        })"
+                        OnTableDoubleClick="@(async item => {
+                            var t = Tables.FirstOrDefault(x => x.TableId == item.Id);
+                            if (t != null) await OpenTableOrder(t);
+                        })"
+                        OnBackgroundClick="DeselectTable" />
                 }
                 else
                 {
@@ -158,6 +145,7 @@
                                         TableName="@table.TableName" 
                                         Capacity="@table.Capacity" 
                                         Status="@table.StatusName" 
+                                        StatusCode="@table.Status"
                                         TotalAmount="@table.TotalAmount" 
                                         OnClick="() => OpenTableOrder(table)" />
                                 </div>
@@ -189,17 +177,20 @@
                 <!-- 2. Xem Hóa Đơn -->
                 <button class="flex flex-col items-center justify-center py-2 px-2 bg-sky-500/10 hover:bg-sky-600 hover:text-white border border-sky-500/30 rounded-xl transition-all cursor-pointer text-center group shadow-2xs shrink-0 text-sky-700 dark:text-sky-300 @(SelectedTable?.CurrentOrderId == null ? "opacity-50 cursor-not-allowed" : "")"
                         disabled="@(SelectedTable?.CurrentOrderId == null)"
-                        @onclick="() => ShowReceiptForOrderAsync(SelectedTable!.CurrentOrderId!.Value)"
+                        @onclick="() => OpenOrderDetailModalAsync(SelectedTable!.CurrentOrderId!.Value)"
                         title="Xem chi tiết hóa đơn của bàn đang chọn">
                     <span class="material-symbols-outlined text-xl text-sky-600 group-hover:text-white mb-0.5">receipt_long</span>
                     <span class="text-xs font-bold">Xem Hóa Đơn</span>
                 </button>
 
                 <!-- 3. Thanh Toán -->
-                <button class="flex flex-col items-center justify-center py-2.5 px-2 bg-emerald-500/10 hover:bg-emerald-600 hover:text-white border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 rounded-xl transition-all cursor-pointer text-center group shadow-2xs shrink-0 @(SelectedTable?.Status != 3 ? "opacity-40 cursor-not-allowed" : "")"
-                        disabled="@(SelectedTable?.Status != 3)"
+                @{
+                    var canPay = SelectedTable != null && SelectedTable.CurrentOrderId != null && SelectedTable.Status != 0;
+                }
+                <button class="flex flex-col items-center justify-center py-2.5 px-2 bg-emerald-500/10 hover:bg-emerald-600 hover:text-white border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 rounded-xl transition-all cursor-pointer text-center group shadow-2xs shrink-0 @(!canPay ? "opacity-40 cursor-not-allowed" : "")"
+                        disabled="@(!canPay)"
                         @onclick="OpenPaymentModal"
-                        title="Thanh toán đơn hàng (sau khi in tạm tính)">
+                        title="@(canPay ? "Thanh toán đơn hàng ngay" : "Chỉ khả dụng khi bàn đang có đơn")">
                     <span class="material-symbols-outlined text-xl text-emerald-600 group-hover:text-white mb-0.5">payments</span>
                     <span class="text-xs font-extrabold">Thanh Toán</span>
                 </button>
@@ -488,18 +479,44 @@
         OnOrderCancelled="HandleOrderCancelledAsync" />
 }
 
+<!-- Modal Xem Chi Tiết Món Riêng Cho Hóa Đơn -->
+@if (ShowOrderDetailModal && SelectedOrderDetail != null)
+{
+    <PosOrderDetailModal
+        IsOpen="ShowOrderDetailModal"
+        IsOpenChanged="val => ShowOrderDetailModal = val"
+        OrderDetail="SelectedOrderDetail"
+        OnPrintK80="HandlePrintK80FromDetail"
+        OnOpenPayment="HandlePaymentFromDetail" />
+}
+
 <K80ReceiptModal IsOpen="ShowK80Modal" IsOpenChanged="val => ShowK80Modal = val" OrderData="ReceiptData" />
+
+<!-- Zero Scrollbar & Canvas Pattern Styles -->
+<style>
+    .bg-grid-pattern-light {
+        background-image: linear-gradient(to right, rgba(0,0,0,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.02) 1px, transparent 1px);
+        background-size: 20px 20px;
+    }
+    .table-element {
+        will-change: transform;
+        touch-action: none;
+    }
+</style>
 
 @code {
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "printOrderId")] public int? PrintOrderId { get; set; }
 
     protected bool ShowCancelModal { get; set; } = false;
+    protected bool ShowOrderDetailModal { get; set; } = false;
+    protected BillDetailDto? SelectedOrderDetail { get; set; }
     protected bool ShowK80Modal { get; set; } = false;
     protected K80ReceiptDto? ReceiptData { get; set; }
 
     protected List<AreaDto> Areas { get; set; } = new();
     protected List<TableStatusOverviewDto> Tables { get; set; } = new();
+    protected List<TableMapItem> _posMapTables => FilteredTables.Select(TableMapItem.FromOverviewDto).ToList();
     protected int SelectedAreaId { get; set; } = 0;
     protected TableStatusOverviewDto? SelectedTable { get; set; }
     protected bool IsLoading { get; set; } = true;
@@ -547,17 +564,17 @@
         ["C07"] = (1040, 455, 60, 60),
 
         // === KHU D: Hiên Ngoài Trời / Sân Vườn (11 bàn) ===
-        ["D08"] = (135, 565, 80, 55),
-        ["D09"] = (225, 565, 80, 55),
-        ["D01"] = (315, 565, 55, 55),
-        ["D02"] = (380, 565, 55, 55),
-        ["D03"] = (445, 565, 55, 55),
-        ["D10"] = (745, 565, 75, 55),
-        ["D11"] = (830, 565, 75, 55),
-        ["D04"] = (915, 565, 50, 55),
-        ["D05"] = (975, 565, 50, 55),
-        ["D06"] = (1035, 565, 50, 55),
-        ["D07"] = (1095, 565, 50, 55),
+        ["D08"] = (135, 565, 80, 58),
+        ["D09"] = (225, 565, 80, 58),
+        ["D01"] = (315, 565, 55, 58),
+        ["D02"] = (380, 565, 55, 58),
+        ["D03"] = (445, 565, 55, 58),
+        ["D10"] = (745, 565, 75, 58),
+        ["D11"] = (830, 565, 75, 58),
+        ["D04"] = (915, 565, 54, 58),
+        ["D05"] = (975, 565, 54, 58),
+        ["D06"] = (1035, 565, 54, 58),
+        ["D07"] = (1095, 565, 54, 58),
     };
 
     private (double X, double Y, double W, double H) GetTableCoordinates(TableStatusOverviewDto table)
@@ -579,6 +596,11 @@
             rawY = std.Y;
             baseW = std.W;
             baseH = std.H;
+        }
+        else if (StandardTablePositions.TryGetValue(table.TableName, out var stdPos))
+        {
+            if (baseW < stdPos.W) baseW = stdPos.W;
+            if (baseH < stdPos.H) baseH = stdPos.H;
         }
 
         return (rawX, rawY, baseW, baseH);
@@ -708,10 +730,37 @@
         }
     }
 
-    private void SelectArea(int areaId)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ViewMode == "Canvas" && !IsLoading)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("floorplan.initPosScaler", "pos-floorplan-container", "pos-floorplan-scaler");
+            }
+            catch { }
+        }
+    }
+
+    private async Task SelectArea(int areaId)
     {
         SelectedAreaId = areaId;
         SelectedTable = null;
+        if (ViewMode == "Canvas")
+        {
+            await Task.Yield();
+            try { await JS.InvokeVoidAsync("floorplan.initPosScaler", "pos-floorplan-container", "pos-floorplan-scaler"); } catch { }
+        }
+    }
+
+    private async Task SetViewMode(string mode)
+    {
+        ViewMode = mode;
+        if (mode == "Canvas")
+        {
+            await Task.Yield();
+            try { await JS.InvokeVoidAsync("floorplan.initPosScaler", "pos-floorplan-container", "pos-floorplan-scaler"); } catch { }
+        }
     }
 
     private void SelectTableCard(TableStatusOverviewDto table)
@@ -783,6 +832,40 @@
         }
     }
 
+    private async Task OpenOrderDetailModalAsync(int orderId)
+    {
+        try
+        {
+            var res = await Http.GetFromJsonAsync<ApiResponseWrapper<BillDetailDto>>($"api/v1/bills/{orderId}");
+            if (res?.Data != null)
+            {
+                SelectedOrderDetail = res.Data;
+                ShowOrderDetailModal = true;
+                StateHasChanged();
+            }
+            else
+            {
+                _ = ShowToastAsync("Không tìm thấy chi tiết hóa đơn.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _ = ShowToastAsync($"Lỗi tải hóa đơn: {ex.Message}");
+        }
+    }
+
+    private async Task HandlePrintK80FromDetail(int orderId)
+    {
+        ShowOrderDetailModal = false;
+        await ShowReceiptForOrderAsync(orderId);
+    }
+
+    private void HandlePaymentFromDetail()
+    {
+        ShowOrderDetailModal = false;
+        OpenPaymentModal();
+    }
+
     private async Task ShowReceiptForOrderAsync(int orderId)
     {
         try
@@ -824,17 +907,12 @@
         ShowCancelModal = false;
         SelectedTable = null;
         await LoadTablesAsync();
-        _ = ShowToastAsync("Đã gửi yêu cầu hủy đơn thành công!");
+        _ = ShowToastAsync("Đã xác thực mã PIN Quản lý & gửi yêu cầu hủy đơn vào Trung tâm phê duyệt thành công!");
     }
 
-    private async Task OpenPaymentModal()
+    private void OpenPaymentModal()
     {
-        if (SelectedTable == null) return;
-        if (SelectedTable.Status != 3)
-        {
-            await JS.InvokeVoidAsync("alert", "Chỉ thanh toán được sau khi hóa đơn đã in tạm tính (Bàn màu vàng).");
-            return;
-        }
+        if (SelectedTable == null || SelectedTable.CurrentOrderId == null) return;
         ShowPaymentModalState = true;
     }
 
@@ -1015,12 +1093,12 @@
 
     private string GetStatusBadgeClass(int status) => status switch
     {
-        0 => "bg-slate-200 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300", // Available
-        1 => "bg-rose-500/15 border-rose-500 text-rose-800 dark:text-rose-300 animate-pulse", // Occupied
-        2 => "bg-emerald-500/15 border-emerald-500 text-emerald-800 dark:text-emerald-300", // Serving
-        3 => "bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-400", // Billing
-        4 => "bg-blue-500/15 border-blue-500 text-blue-800 dark:text-blue-300", // Paid
-        _ => "bg-slate-200 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
+        0 => "bg-white text-slate-800 border-2 border-[#C4C9B3] hover:border-primary shadow-xs", // Trống (Đồng bộ TableManagement)
+        1 => "bg-rose-50 text-rose-800 border-2 border-rose-400 shadow-xs animate-pulse", // Có khách
+        2 => "bg-emerald-50 text-emerald-800 border-2 border-emerald-500 shadow-xs", // Đang phục vụ
+        3 => "bg-amber-50 text-amber-900 border-2 border-amber-500 shadow-xs ring-2 ring-amber-400/50", // Chờ thanh toán
+        4 => "bg-blue-50 text-blue-800 border-2 border-blue-400 shadow-xs", // Đã thanh toán
+        _ => "bg-white text-slate-800 border-2 border-[#C4C9B3] hover:border-primary shadow-xs"
     };
 
     public async ValueTask DisposeAsync()

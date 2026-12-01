@@ -256,16 +256,7 @@
         csv.AppendLine($"\"TỔNG CỘNG\",{_reportData.TotalOrders},{_reportData.CashRevenue},{_reportData.VietQrRevenue},{_reportData.TotalRevenue}");
 
         var bytes = System.Text.Encoding.UTF8.GetBytes(csv.ToString());
-        var base64 = Convert.ToBase64String(bytes);
         var filename = $"BaoCaoDoanhThu_{DateTime.Now:yyyyMMdd_HHmm}.csv";
-
-        await JS.InvokeVoidAsync("eval", $@"
-            var link = document.createElement('a');
-            link.download = '{filename}';
-            link.href = 'data:text/csv;base64,{base64}';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        ");
+        await JS.InvokeVoidAsync("downloadFileFromBytes", filename, "text/csv;charset=utf-8", bytes);
     }
 }

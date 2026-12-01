@@ -1,0 +1,224 @@
+[
+  {
+    "id": "SEC-BAC-01-summary",
+    "category": "Broken Access Control",
+    "testName": "Anonymous Call to /api/v1/dashboard/summary",
+    "riskLevel": "Critical",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "status": 401,
+      "expected": 401
+    },
+    "remediation": "Ensure [Authorize] is enforced on all sensitive administrative endpoints."
+  },
+  {
+    "id": "SEC-BAC-01-tables",
+    "category": "Broken Access Control",
+    "testName": "Anonymous Call to /api/v1/tables",
+    "riskLevel": "Critical",
+    "status": "FAIL",
+    "passed": false,
+    "evidence": {
+      "status": 200,
+      "expected": 401
+    },
+    "remediation": "Ensure [Authorize] is enforced on all sensitive administrative endpoints."
+  },
+  {
+    "id": "SEC-BAC-01-settings",
+    "category": "Broken Access Control",
+    "testName": "Anonymous Call to /api/v1/system/settings",
+    "riskLevel": "Critical",
+    "status": "FAIL",
+    "passed": false,
+    "evidence": {
+      "status": 200,
+      "expected": 401
+    },
+    "remediation": "Ensure [Authorize] is enforced on all sensitive administrative endpoints."
+  },
+  {
+    "id": "SEC-BAC-01-revenue",
+    "category": "Broken Access Control",
+    "testName": "Anonymous Call to /api/v1/reports/revenue",
+    "riskLevel": "Critical",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "status": 401,
+      "expected": 401
+    },
+    "remediation": "Ensure [Authorize] is enforced on all sensitive administrative endpoints."
+  },
+  {
+    "id": "SEC-BAC-01-admin-only-test",
+    "category": "Broken Access Control",
+    "testName": "Anonymous Call to /api/v1/auth/admin-only-test",
+    "riskLevel": "Critical",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "status": 401,
+      "expected": 401
+    },
+    "remediation": "Ensure [Authorize] is enforced on all sensitive administrative endpoints."
+  },
+  {
+    "id": "SEC-BAC-02",
+    "category": "Broken Access Control",
+    "testName": "Cashier Role calling Admin-only Endpoint",
+    "riskLevel": "Critical",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "status": 403,
+      "expected": 403
+    },
+    "remediation": "Ensure [Authorize(Roles = \"Admin\")] strictly rejects non-admin roles with 403 Forbidden."
+  },
+  {
+    "id": "SEC-CK-01",
+    "category": "Cookie Security",
+    "testName": "RestaurantAuth Cookie HttpOnly Flag",
+    "riskLevel": "Major",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "cookie": "Present",
+      "httpOnly": true
+    },
+    "remediation": "Always set HttpOnly = true to prevent XSS attacks from reading auth session cookies."
+  },
+  {
+    "id": "SEC-CK-02",
+    "category": "Cookie Security",
+    "testName": "RestaurantAuth Cookie Secure Flag on HTTPS",
+    "riskLevel": "Major",
+    "status": "FAIL",
+    "passed": false,
+    "evidence": {
+      "cookieRaw": "RestaurantAuth=CfDJ8NeljqN5ktpBkY9Kq_-XbB0XWPW87wymQ0T7UNlnF0VHuo_La2xS9A3TBloyRK8QbieVbXBM3b0SjKwAwC-P0h5AhXa97atra1g52FspWSoHe8We36GVhxw4N23LAT-XJv_1VriMzrOygHyBvTuCxQTTdefzQb2c3Uhy1dDNhQWoAD3vY906MK8_-X68ll9rN84S0YN1yD6GgnvGu_8cJuycXYiDpzljFmGUgeb7ae5fVk_WI5-5QbsZ90nfZbaaHH7WnlBpx79oE2Ox2Ewwhkc8-IqO7j-FNmcRz7DhqtP-0rfs3Bt5_0WFpXqEP_XPofuUGQ3Pv_eje96vUdV9-FedpQYizATtJiVwj_iS8HcHmRUJx-G5RnnJg5KHWDS7mlkZ9OZWF67BDDIL2ANAPqeRo4GI4PsN0UdJ1BHLBkBaMOgbnL_YjiR2izX8x3Zm_SU5LvzMUMISTh2jVLif5WK49q-yNp-8DQEpxS3MW5LD6_rTGA0Np1pqEbjRiv2tTtfliJvv7IfIbLtvJT18VGpDyPSHpx-uOyiimABfZoVZbnfB6SfaaWgLJoPL_We0Yznk7EYge6Kx3YTROfetewm2tI98_98c4QAUPuP6kap_C29t8_O0_Qx9IRrSGrGOWTEnKM_VrmsrFk-U8g6MpvL-AlJH1uo-GTRW1AC3GvUUMNSaxfV2N4f6tnbnXz4grSIOS58N9hHtBFBxsCDJWTFTNoZKC_3YzM0siTE-ASj0OL7PNZIAfa55Sekx6UOH03PFgkq21ke0qCGLGaNvLKPm1khM6VDJwQ5nL6q_VE2qGWB7aojD-H2MNbsIEO1SZ_TMNHIVtY4joi4sPM-_lsLgn7t5GixNfEgv7Cxt5fORTAcA49J6VlbQdI33QRG3lbCK-5HaMabRLSAedCbzPtHKbOXvW_fyn3aoTWf2ueQnXB6UgbeXQcu8kalh2AXwo7dHUN0jBH5sPWHCQQlauB0_lUacXogZmnjeJlNWl-RMR0dWRDH3tRbO34aff3g7kUO_lyoUmTFpjDtEaMte6PsnU4dX8BhmWiTxe8k8MqpVJWxZoB9hpELqowsJ2j7fd7O7vrYODWg7MbkduhT_ZidqgPP0Aiv2oJt8TmhZnrOuD7HchA4WGxnFDSyzwN6Jh2xGuPUdTlyV98R-JwkWnsQ_iPA7_K9Crt8SekuNg_yVPJRhXMKOiAEcep84U9ZtBVXMWa8foUXzHJEPiCOfcdFlrQPM5pTw0qOnprOzgT7TT-rStjFhO4r-5J-mb0DcZksFqHW07cbTeLAjsVOxgJ51_-eQLrKGhVv4zHHENOXA; expires=Tue, 24 Nov 2026 02:36:28 GMT; path=/; samesite=lax; httponly",
+      "secureFlagPresent": false
+    },
+    "remediation": "Add Cookie.SecurePolicy = CookieSecurePolicy.Always in Program.cs and configure ForwardedHeadersOptions to detect HTTPS behind reverse proxy."
+  },
+  {
+    "id": "SEC-CK-03",
+    "category": "Cookie Security",
+    "testName": "RestaurantAuth Cookie SameSite Flag",
+    "riskLevel": "Minor",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "cookieRaw": "RestaurantAuth=CfDJ8NeljqN5ktpBkY9Kq_-XbB0XWPW87wymQ0T7UNlnF0VHuo_La2xS9A3TBloyRK8QbieVbXBM3b0SjKwAwC-P0h5AhXa97atra1g52FspWSoHe8We36GVhxw4N23LAT-XJv_1VriMzrOygHyBvTuCxQTTdefzQb2c3Uhy1dDNhQWoAD3vY906MK8_-X68ll9rN84S0YN1yD6GgnvGu_8cJuycXYiDpzljFmGUgeb7ae5fVk_WI5-5QbsZ90nfZbaaHH7WnlBpx79oE2Ox2Ewwhkc8-IqO7j-FNmcRz7DhqtP-0rfs3Bt5_0WFpXqEP_XPofuUGQ3Pv_eje96vUdV9-FedpQYizATtJiVwj_iS8HcHmRUJx-G5RnnJg5KHWDS7mlkZ9OZWF67BDDIL2ANAPqeRo4GI4PsN0UdJ1BHLBkBaMOgbnL_YjiR2izX8x3Zm_SU5LvzMUMISTh2jVLif5WK49q-yNp-8DQEpxS3MW5LD6_rTGA0Np1pqEbjRiv2tTtfliJvv7IfIbLtvJT18VGpDyPSHpx-uOyiimABfZoVZbnfB6SfaaWgLJoPL_We0Yznk7EYge6Kx3YTROfetewm2tI98_98c4QAUPuP6kap_C29t8_O0_Qx9IRrSGrGOWTEnKM_VrmsrFk-U8g6MpvL-AlJH1uo-GTRW1AC3GvUUMNSaxfV2N4f6tnbnXz4grSIOS58N9hHtBFBxsCDJWTFTNoZKC_3YzM0siTE-ASj0OL7PNZIAfa55Sekx6UOH03PFgkq21ke0qCGLGaNvLKPm1khM6VDJwQ5nL6q_VE2qGWB7aojD-H2MNbsIEO1SZ_TMNHIVtY4joi4sPM-_lsLgn7t5GixNfEgv7Cxt5fORTAcA49J6VlbQdI33QRG3lbCK-5HaMabRLSAedCbzPtHKbOXvW_fyn3aoTWf2ueQnXB6UgbeXQcu8kalh2AXwo7dHUN0jBH5sPWHCQQlauB0_lUacXogZmnjeJlNWl-RMR0dWRDH3tRbO34aff3g7kUO_lyoUmTFpjDtEaMte6PsnU4dX8BhmWiTxe8k8MqpVJWxZoB9hpELqowsJ2j7fd7O7vrYODWg7MbkduhT_ZidqgPP0Aiv2oJt8TmhZnrOuD7HchA4WGxnFDSyzwN6Jh2xGuPUdTlyV98R-JwkWnsQ_iPA7_K9Crt8SekuNg_yVPJRhXMKOiAEcep84U9ZtBVXMWa8foUXzHJEPiCOfcdFlrQPM5pTw0qOnprOzgT7TT-rStjFhO4r-5J-mb0DcZksFqHW07cbTeLAjsVOxgJ51_-eQLrKGhVv4zHHENOXA; expires=Tue, 24 Nov 2026 02:36:28 GMT; path=/; samesite=lax; httponly",
+      "sameSitePresent": true
+    },
+    "remediation": "Set SameSite=Lax or Strict to mitigate CSRF attacks."
+  },
+  {
+    "id": "SEC-HDR-01",
+    "category": "Security Headers",
+    "testName": "Content-Security-Policy (CSP) Header",
+    "riskLevel": "Major",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "header": "frame-ancestors 'self'"
+    },
+    "remediation": "Configure a robust Content-Security-Policy to restrict script sources and object embeds."
+  },
+  {
+    "id": "SEC-HDR-02",
+    "category": "Security Headers",
+    "testName": "X-Frame-Options Header",
+    "riskLevel": "Major",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "header": "SAMEORIGIN"
+    },
+    "remediation": "Set X-Frame-Options: SAMEORIGIN or DENY to prevent clickjacking in iframes."
+  },
+  {
+    "id": "SEC-HDR-03",
+    "category": "Security Headers",
+    "testName": "Strict-Transport-Security (HSTS) Header",
+    "riskLevel": "Major",
+    "status": "FAIL",
+    "passed": false,
+    "evidence": {
+      "header": "Missing"
+    },
+    "remediation": "Add Strict-Transport-Security: max-age=31536000; includeSubDomains to force HTTPS connection."
+  },
+  {
+    "id": "SEC-HDR-04",
+    "category": "Security Headers",
+    "testName": "X-Content-Type-Options Header",
+    "riskLevel": "Minor",
+    "status": "FAIL",
+    "passed": false,
+    "evidence": {
+      "header": "Missing"
+    },
+    "remediation": "Set X-Content-Type-Options: nosniff to prevent MIME type sniffing."
+  },
+  {
+    "id": "SEC-RED-01",
+    "category": "Transport Security",
+    "testName": "Insecure HTTP Redirect Check (Location Header)",
+    "riskLevel": "Major",
+    "status": "FAIL",
+    "passed": false,
+    "evidence": {
+      "status": 302,
+      "locationHeader": "http://pizzacorner.cloud/admin/login"
+    },
+    "remediation": "Reverse proxy (Nginx) must pass X-Forwarded-Proto $scheme and ASP.NET Core must use UseForwardedHeaders so 302 redirects retain https:// instead of downgrading to http://."
+  },
+  {
+    "id": "SEC-INJ-01",
+    "category": "Injection Protection",
+    "testName": "SQL Injection Probe in Login Endpoint",
+    "riskLevel": "Critical",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "status": 401,
+      "containsSqlError": false
+    },
+    "remediation": "Use parameterized queries / ORM (EF Core) to ensure SQL injection resilience."
+  },
+  {
+    "id": "SEC-INJ-02",
+    "category": "Injection Protection",
+    "testName": "XSS Reflection Probe in QR Search Endpoint",
+    "riskLevel": "Major",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "status": 200,
+      "rawReflected": false
+    },
+    "remediation": "Ensure all user-supplied search parameters are properly sanitized and not reflected unescaped."
+  },
+  {
+    "id": "SEC-IDOR-01",
+    "category": "IDOR Protection",
+    "testName": "Access Customer Payment Display with Arbitrary Order ID",
+    "riskLevel": "Minor",
+    "status": "PASS",
+    "passed": true,
+    "evidence": {
+      "status": 404,
+      "dataReturned": {
+        "success": false,
+        "error": {
+          "message": "ORDER_NOT_FOUND"
+        }
+      }
+    },
+    "remediation": "Validate entity ownership and existence before returning display data."
+  }
+]

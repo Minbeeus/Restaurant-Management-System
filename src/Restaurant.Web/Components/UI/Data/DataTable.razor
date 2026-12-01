@@ -27,7 +27,7 @@
                         <td colspan="100%" class="py-12 text-center text-on-surface-variant">
                             <div class="flex items-center justify-center gap-2.5">
                                 <span class="animate-spin rounded-full h-5 w-5 border-2 border-primary border-t-transparent" role="status"></span>
-                                <span class="font-medium text-xs">@L["Đang tải dữ liệu..."]</span>
+                                <span class="font-medium text-xs">@(L["Common_Loading"].ResourceNotFound ? "Đang tải dữ liệu..." : L["Common_Loading"].Value)</span>
                             </div>
                         </td>
                     </tr>
@@ -38,7 +38,7 @@
                         <td colspan="100%" class="py-12 text-center text-on-surface-variant">
                             <div class="flex flex-col items-center justify-center gap-2">
                                 <span class="material-symbols-outlined text-3xl opacity-40">inbox</span>
-                                <span class="text-xs font-medium">@(EmptyMessage ?? L["Không có dữ liệu phù hợp"])</span>
+                                <span class="text-xs font-medium">@(EmptyMessage ?? (L["Common_No_Data"].ResourceNotFound ? "Không có dữ liệu phù hợp" : L["Common_No_Data"].Value))</span>
                             </div>
                         </td>
                     </tr>

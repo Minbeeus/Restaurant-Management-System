@@ -34,6 +34,8 @@ public class TopSellingReportItemDto
 
 public class TopSellingReportDto
 {
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
     public int TotalSoldQuantity { get; set; }
     public decimal TotalRevenue { get; set; }
     public string TopItemName { get; set; } = string.Empty;

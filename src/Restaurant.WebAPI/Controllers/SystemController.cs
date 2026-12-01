@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Restaurant.Application.DTOs;
 using Restaurant.Domain.Entities;
 using Restaurant.Infrastructure.Persistence;
+using Restaurant.Infrastructure.Services;
+using System.Text.RegularExpressions;
 
 namespace Restaurant.WebAPI.Controllers;
 
@@ -14,11 +16,12 @@ namespace Restaurant.WebAPI.Controllers;
 public class SystemController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
-    private static SystemSettingsDto _currentSettings = new SystemSettingsDto();
+    private readonly SystemSettingsStore _settingsStore;
 
-    public SystemController(ApplicationDbContext context)
+    public SystemController(ApplicationDbContext context, IConfiguration configuration)
     {
         _context = context;
+        _settingsStore = new SystemSettingsStore(context, configuration);
     }
 
     [HttpGet("roles")]
@@ -215,7 +218,7 @@ public class SystemController : ControllerBase
                     EntityName = "System",
                     EntityId = "1",
                     Details = "Khởi tạo hệ thống và cấu hình mặc định BOH",
-                    IpAddress = "127.0.0.1"
+                    IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "System"
                 };
                 _context.AuditLogEntries.Add(initialLog);
                 await _context.SaveChangesAsync();
@@ -240,17 +243,45 @@ public class SystemController : ControllerBase
     }
 
     [HttpGet("settings")]
-    public ActionResult GetSettings()
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult> GetSettings()
     {
-        return Ok(new { success = true, data = _currentSettings });
+        var settings = await _settingsStore.ReadAsync();
+        if (User.IsInRole(SystemConstants.Roles.Admin))
+            settings.DeploymentVietQrAccount = _settingsStore.GetDeploymentVietQrAccount();
+        else
+            settings.VietQrAccount = null;
+
+        return Ok(new { success = true, data = settings });
     }
 
     [HttpPost("settings")]
     [Authorize(Roles = SystemConstants.Roles.Admin)]
-    public ActionResult SaveSettings([FromBody] SystemSettingsDto settings)
+    public async Task<ActionResult> SaveSettings([FromBody] SystemSettingsDto settings)
     {
-        _currentSettings = settings ?? new SystemSettingsDto();
-        return Ok(new { success = true, data = _currentSettings, message = "Cập nhật cấu hình hệ thống thành công" });
+        if (settings.VietQrAccount is { } account)
+        {
+            account.Bank = account.Bank?.Trim() ?? string.Empty;
+            account.AccountNumber = account.AccountNumber?.Trim() ?? string.Empty;
+            account.AccountHolder = account.AccountHolder?.Trim() ?? string.Empty;
+
+            if (account.Bank.Length == 0 && account.AccountNumber.Length == 0 && account.AccountHolder.Length == 0)
+                settings.VietQrAccount = null;
+            else if (!Regex.IsMatch(account.Bank, @"\A[A-Za-z0-9][A-Za-z0-9 -]{1,39}\z")
+                || !Regex.IsMatch(account.AccountNumber, @"\A[A-Za-z0-9]{1,34}\z")
+                || account.AccountHolder.Length is < 1 or > 100
+                || account.AccountHolder.Any(char.IsControl))
+            {
+                return BadRequest(new
+                {
+                    message = "Nhập mã ngân hàng hợp lệ, số tài khoản chỉ gồm chữ và số, và tên chủ tài khoản (tối đa 100 ký tự)."
+                });
+            }
+        }
+
+        await _settingsStore.SaveAsync(settings);
+        return Ok(new { success = true, data = settings, message = "Cập nhật cấu hình hệ thống thành công" });
     }
 
     private static List<string> GetRolePermissions(string roleName)

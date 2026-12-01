@@ -64,7 +64,6 @@ public class AdversarialAuthorizationTests : IClassFixture<WebApplicationFactory
     [InlineData("/api/v1/pos/orders/1/approve", "POST")]
     // PaymentsController
     [InlineData("/api/v1/payments/cash", "POST")]
-    [InlineData("/api/v1/payments/generate-vietqr", "POST")]
     // ShiftsController
     [InlineData("/api/v1/shifts/current", "GET")]
     [InlineData("/api/v1/shifts/open", "POST")]

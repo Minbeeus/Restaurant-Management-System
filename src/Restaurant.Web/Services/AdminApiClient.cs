@@ -65,9 +65,9 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching materials: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching materials: {Message}", ex.Message);
         }
-        return GetMockMaterials();
+        return new List<MaterialDto>();
     }
 
     public async Task<MaterialDto?> CreateMaterialAsync(CreateMaterialRequest request)
@@ -131,7 +131,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching units of measure: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching units of measure: {Message}", ex.Message);
         }
         return GetDefaultUnitsOfMeasure();
     }
@@ -168,9 +168,9 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching suppliers: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching suppliers: {Message}", ex.Message);
         }
-        return GetMockSuppliers();
+        return new List<SupplierDto>();
     }
 
     public async Task<SupplierDto?> CreateSupplierAsync(CreateSupplierRequest request)
@@ -218,7 +218,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching goods receipts: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching goods receipts: {Message}", ex.Message);
         }
         return new List<GoodsReceiptDto>();
     }
@@ -233,7 +233,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching goods receipt {id}: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching goods receipt {Id}: {Message}", id, ex.Message);
             return null;
         }
     }
@@ -265,7 +265,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching stocktakes: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching stocktakes: {Message}", ex.Message);
         }
         return new List<StocktakeDto>();
     }
@@ -280,7 +280,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching stocktake {id}: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching stocktake {Id}: {Message}", id, ex.Message);
             return null;
         }
     }
@@ -302,7 +302,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching supplier materials: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching supplier materials: {Message}", ex.Message);
         }
         return new List<MaterialDto>();
     }
@@ -341,7 +341,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching loss summary: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching loss summary: {Message}", ex.Message);
         }
 
         return new InventoryLossSummaryDto
@@ -368,7 +368,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching revenue report: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching revenue report: {Message}", ex.Message);
         }
 
         return new RevenueReportDto();
@@ -390,7 +390,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching top movers report: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching top movers report: {Message}", ex.Message);
         }
 
         return new TopSellingReportDto();
@@ -409,7 +409,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading recipe for menu item {menuItemId}: {ex.Message}");
+            _logger?.LogError(ex, "Error loading recipe for menu item {MenuItemId}: {Message}", menuItemId, ex.Message);
             return null;
         }
     }
@@ -431,7 +431,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading recipe for modifier option {modifierOptionId}: {ex.Message}");
+            _logger?.LogError(ex, "Error loading recipe for modifier option {ModifierOptionId}: {Message}", modifierOptionId, ex.Message);
             return null;
         }
     }
@@ -456,9 +456,9 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching users: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching users: {Message}", ex.Message);
         }
-        return GetMockUsers();
+        return new List<UserDto>();
     }
 
     public async Task<UserDto?> CreateUserAsync(CreateUserRequest request)
@@ -521,10 +521,10 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching order history: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching order history: {Message}", ex.Message);
         }
 
-        return GetMockOrders();
+        return new List<OrderDto>();
     }
 
     public async Task<K80ReceiptDto?> GetOrderK80ReceiptAsync(int orderId)
@@ -537,7 +537,7 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching K80 receipt: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching K80 receipt: {Message}", ex.Message);
             return null;
         }
     }
@@ -545,19 +545,46 @@ public class AdminApiClient
     // ==========================================
     // 8. CUSTOMERS / LOYALTY
     // ==========================================
+    public async Task DeactivateCustomerAsync(int customerId)
+    {
+        await SetAuthorizationHeaderAsync();
+        using var response = await _httpClient.DeleteAsync($"api/v1/loyalty/customers/{customerId}");
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task ReactivateCustomerAsync(int customerId)
+    {
+        await SetAuthorizationHeaderAsync();
+        using var response = await _httpClient.PutAsync($"api/v1/loyalty/customers/{customerId}/reactivate", null);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task<List<CustomerPointsHistoryEntry>> GetCustomerPointsHistoryAsync(int customerId)
+    {
+        await SetAuthorizationHeaderAsync();
+        return await _httpClient.GetFromJsonAsync<List<CustomerPointsHistoryEntry>>(
+            $"api/v1/loyalty/customers/{customerId}/points-history") ?? [];
+    }
+
+    public async Task<CustomerDto> AdjustCustomerPointsAsync(int customerId, CustomerPointsAdjustmentRequest adjustment,
+        Guid operationId)
+    {
+        await SetAuthorizationHeaderAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/v1/loyalty/customers/{customerId}/point-adjustments")
+        {
+            Content = JsonContent.Create(adjustment)
+        };
+        request.Headers.Add(CustomerPointsAdjustmentRequest.IDEMPOTENCY_HEADER, operationId.ToString());
+        using var response = await _httpClient.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<ApiResponseWrapper<CustomerDto>>();
+        return result?.Data ?? throw new HttpRequestException();
+    }
+
     public async Task<List<CustomerDto>> GetCustomersAsync()
     {
         await SetAuthorizationHeaderAsync();
-        try
-        {
-            var result = await _httpClient.GetFromJsonAsync<List<CustomerDto>>("api/v1/loyalty/customers");
-            if (result != null) return result;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error fetching customers: {ex.Message}");
-        }
-        return GetMockCustomers();
+        return await _httpClient.GetFromJsonAsync<List<CustomerDto>>("api/v1/loyalty/customers") ?? [];
     }
 
     // ==========================================
@@ -589,9 +616,9 @@ public class AdminApiClient
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error fetching vouchers from API: {ex.Message}");
+            _logger?.LogError(ex, "Error fetching vouchers from API: {Message}", ex.Message);
         }
-        return GetMockVouchers();
+        return new List<VoucherDto>();
     }
 
     public async Task<bool> CreateVoucherAsync(CreateVoucherRequest request)
@@ -724,27 +751,35 @@ public class AdminApiClient
         }
     }
 
-    public async Task<SystemSettingsDto> GetSystemSettingsAsync()
+    public async Task<SystemSettingsDto> GetSystemSettingsAsync(bool useDefaultsOnError = false)
     {
         await SetAuthorizationHeaderAsync();
         try
         {
             var response = await _httpClient.GetFromJsonAsync<ApiResponse<SystemSettingsDto>>("api/v1/system/settings");
-            return response?.Data ?? new SystemSettingsDto();
+            return response?.Data ?? throw new InvalidOperationException("Không đọc được cấu hình hệ thống.");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (useDefaultsOnError)
         {
             _logger?.LogError(ex, "Error fetching settings");
             return new SystemSettingsDto();
         }
     }
 
-    public async Task<bool> SaveSystemSettingsAsync(SystemSettingsDto settings)
+    public async Task SaveSystemSettingsAsync(SystemSettingsDto settings)
     {
         await SetAuthorizationHeaderAsync();
-        var response = await _httpClient.PostAsJsonAsync("api/v1/system/settings", settings);
-        return response.IsSuccessStatusCode;
+        using var response = await _httpClient.PostAsJsonAsync("api/v1/system/settings", settings);
+        if (response.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            var error = await response.Content.ReadFromJsonAsync<SystemSettingsError>();
+            throw new InvalidOperationException(error?.Message ?? "Dữ liệu cấu hình không hợp lệ.");
+        }
+
+        response.EnsureSuccessStatusCode();
     }
+
+    private sealed record SystemSettingsError(string? Message);
 
     public async Task<PosPolicyOptions> GetPosPolicyAsync()
     {
@@ -767,52 +802,6 @@ public class AdminApiClient
         var response = await _httpClient.PutAsJsonAsync("api/pos/policy", policy);
         return response.IsSuccessStatusCode;
     }
-
-    // ==========================================
-    // MOCK DATA FALLBACKS FOR ROBUST OFFLINE / TEST
-    // ==========================================
-    private List<MaterialDto> GetMockMaterials() => new()
-    {
-        new MaterialDto { Id = 1, Name = "Bột mì Tipo 00", UnitName = "Kg", CurrentStock = 120.5m, MinStockLevel = 30m, CostPerUnit = 25000, IsActive = true },
-        new MaterialDto { Id = 2, Name = "Phô mai Mozzarella Fresh", UnitName = "Kg", CurrentStock = 14.2m, MinStockLevel = 20m, CostPerUnit = 180000, IsActive = true },
-        new MaterialDto { Id = 3, Name = "Sốt cà chua San Marzano", UnitName = "Lít", CurrentStock = 45.0m, MinStockLevel = 15m, CostPerUnit = 45000, IsActive = true },
-        new MaterialDto { Id = 4, Name = "Lá húng tây Basil tươi", UnitName = "Kg", CurrentStock = 1.8m, MinStockLevel = 2.0m, CostPerUnit = 120000, IsActive = true },
-        new MaterialDto { Id = 5, Name = "Thịt bò Xay đút lò", UnitName = "Kg", CurrentStock = 28.5m, MinStockLevel = 10m, CostPerUnit = 220000, IsActive = true }
-    };
-
-    private List<SupplierDto> GetMockSuppliers() => new()
-    {
-        new SupplierDto { Id = 1, Name = "Công ty TNHH Thực phẩm Ý Việt", ContactPerson = "Nguyễn Văn Hùng", PhoneNumber = "0901234567", Address = "123 Quận 1, TP.HCM", IsActive = true },
-        new SupplierDto { Id = 2, Name = "Nông sản Sạch Đà Lạt", ContactPerson = "Trần Thị Mai", PhoneNumber = "0987654321", Address = "45 Phường 3, Đà Lạt", IsActive = true }
-    };
-
-    private List<UserDto> GetMockUsers() => new()
-    {
-        new UserDto { Id = 1, Username = "admin", FullName = "Quản trị viên Hệ thống", RoleName = "Admin", PhoneNumber = "0912345678", IsActive = true },
-        new UserDto { Id = 2, Username = "manager01", FullName = "Nguyễn Hoàng Nam", RoleName = "Manager", PhoneNumber = "0934567890", IsActive = true },
-        new UserDto { Id = 3, Username = "cashier01", FullName = "Lê Thị Thu", RoleName = "Cashier", PhoneNumber = "0945678901", IsActive = true },
-        new UserDto { Id = 4, Username = "chef01", FullName = "Phạm Quốc Bảo", RoleName = "Chef", PhoneNumber = "0956789012", IsActive = true }
-    };
-
-    private List<OrderDto> GetMockOrders() => new()
-    {
-        new OrderDto { Id = 101, OrderCode = "ORD-20260918-001", TableName = "Bàn 04", TableAreaName = "Tầng 1", SubTotal = 320000, TotalAmount = 320000, Status = "Paid", OrderType = "DineIn", CreatedAt = DateTime.Now.AddHours(-2) },
-        new OrderDto { Id = 102, OrderCode = "ORD-20260918-002", TableName = "Bàn 12", TableAreaName = "Sân vườn", SubTotal = 540000, TotalAmount = 540000, Status = "Completed", OrderType = "DineIn", CreatedAt = DateTime.Now.AddHours(-1) },
-        new OrderDto { Id = 103, OrderCode = "ORD-20260918-003", TableName = "Mang đi", TableAreaName = "Quầy POS", SubTotal = 150000, TotalAmount = 150000, Status = "Confirmed", OrderType = "Takeaway", CreatedAt = DateTime.Now.AddMinutes(-30) }
-    };
-
-    private List<CustomerDto> GetMockCustomers() => new()
-    {
-        new CustomerDto { Id = 1, FullName = "Nguyễn Văn An", PhoneNumber = "0909123456", TierName = "Vàng (Gold)", DiscountPercent = 10, TotalPoints = 1250, AvailablePoints = 450 },
-        new CustomerDto { Id = 2, FullName = "Trần Thị Bích", PhoneNumber = "0918234567", TierName = "Bạc (Silver)", DiscountPercent = 5, TotalPoints = 620, AvailablePoints = 220 },
-        new CustomerDto { Id = 3, FullName = "Hoàng Minh Trí", PhoneNumber = "0933345678", TierName = "Kim Cương (Diamond)", DiscountPercent = 15, TotalPoints = 3400, AvailablePoints = 1100 }
-    };
-
-    private List<VoucherDto> GetMockVouchers() => new()
-    {
-        new VoucherDto { Id = 1, Code = "MOZZARELLA10", DiscountType = "Percentage", DiscountValue = 10, MinOrderAmount = 200000, MaxDiscountAmount = 50000, StartDate = DateTime.Now.AddDays(-10), EndDate = DateTime.Now.AddDays(20), UsageLimit = 100, UsedCount = 34, IsActive = true },
-        new VoucherDto { Id = 2, Code = "WELCOME50K", DiscountType = "FixedAmount", DiscountValue = 50000, MinOrderAmount = 300000, MaxDiscountAmount = 50000, StartDate = DateTime.Now.AddDays(-5), EndDate = DateTime.Now.AddDays(15), UsageLimit = 50, UsedCount = 18, IsActive = true }
-    };
 }
 
 public class OrderDto

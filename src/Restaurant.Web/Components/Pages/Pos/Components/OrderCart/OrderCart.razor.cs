@@ -11,6 +11,7 @@ public class OrderCartItemLocal
     public string Name { get; set; } = string.Empty;
     public decimal Price { get; set; }
     public int Quantity { get; set; } = 1;
+    public decimal TotalPrice => Price * Quantity;
     public List<int>? SelectedModifiers { get; set; }
     public List<string>? ModifierNames { get; set; }
     public List<Restaurant.Application.DTOs.CartComboItemRequest>? SelectedComboItems { get; set; }
@@ -51,7 +52,7 @@ public partial class OrderCart
     private decimal MemberDiscount => MemberDiscountPercent > 0 ? Math.Round(MemberEligibleSubtotal * (MemberDiscountPercent / 100m)) : 0m;
     private decimal Discount => AppliedDiscount;
     private decimal Total => Math.Max(0, Subtotal - MemberDiscount - Discount);
-    private decimal Tax => Math.Round(Total - (Total / 1.08m), 0); // 8% VAT bóc tách từ tổng tiền đã bao gồm thuế
+    private decimal Tax => Math.Round(Total - (Total / Restaurant.Domain.Common.SystemConstants.FinancialDefaults.DefaultVatMultiplier), 0); // VAT bóc tách từ tổng tiền đã bao gồm thuế
     public int TotalRedeemedPoints => Items.Where(i => i.IsRedemption).Sum(i => i.PointsCost * i.Quantity);
 
     private string GetShortTierName(string? tierName)

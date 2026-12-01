@@ -260,6 +260,8 @@ public class ReconcileStocktakeItemRequest
 
 public class InventoryLossSummaryDto
 {
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
     public decimal TotalVarianceAmount { get; set; }
     public decimal TotalWasteAmount { get; set; }
     public int DiscrepancyCount { get; set; }

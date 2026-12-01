@@ -26,7 +26,11 @@ public class ShiftsController : ControllerBase
     [Authorize]
     public async Task<IActionResult> HasActiveShift()
     {
-        var hasActive = await _shiftService.HasActiveShiftAsync(_currentUserService.UserId ?? 1);
+        if (!_currentUserService.UserId.HasValue)
+        {
+            return Unauthorized(new { success = false, message = "Chưa xác thực danh tính người dùng." });
+        }
+        var hasActive = await _shiftService.HasActiveShiftAsync(_currentUserService.UserId.Value);
         return Ok(new { success = true, hasActive });
     }
 

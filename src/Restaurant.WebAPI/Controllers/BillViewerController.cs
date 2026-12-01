@@ -1,20 +1,24 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
+using Restaurant.Domain.Common;
 
 namespace Restaurant.WebAPI.Controllers;
 
 [ApiController]
 [Route("api/v1/bills")]
-[AllowAnonymous]
+[Authorize(Roles = SystemConstants.Roles.AdminManagerOrCashier)]
 public class BillViewerController : ControllerBase
 {
     private readonly IBillViewerService _billViewerService;
+    private readonly ILogger<BillViewerController> _logger;
 
-    public BillViewerController(IBillViewerService billViewerService)
+    public BillViewerController(IBillViewerService billViewerService, ILogger<BillViewerController> logger)
     {
         _billViewerService = billViewerService;
+        _logger = logger;
     }
 
     [HttpPost("query")]
@@ -27,7 +31,8 @@ public class BillViewerController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { success = false, message = ex.Message });
+            _logger.LogError(ex, "Error querying bills");
+            return BadRequest(new { success = false, message = "Lỗi khi truy vấn danh sách hóa đơn." });
         }
     }
 
@@ -47,7 +52,8 @@ public class BillViewerController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { success = false, message = ex.Message });
+            _logger.LogError(ex, "Error getting all bills");
+            return BadRequest(new { success = false, message = "Lỗi khi lấy danh sách hóa đơn." });
         }
     }
 
@@ -62,7 +68,8 @@ public class BillViewerController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { success = false, message = ex.Message });
+            _logger.LogError(ex, "Error getting bill details for {BillId}", id);
+            return BadRequest(new { success = false, message = "Lỗi khi lấy chi tiết hóa đơn." });
         }
     }
 
@@ -77,7 +84,8 @@ public class BillViewerController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { success = false, message = ex.Message });
+            _logger.LogError(ex, "Error getting K80 receipt for {BillId}", id);
+            return BadRequest(new { success = false, message = "Lỗi khi tạo mẫu in hóa đơn." });
         }
     }
 
@@ -98,7 +106,8 @@ public class BillViewerController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { success = false, message = ex.Message });
+            _logger.LogError(ex, "Error getting orders history");
+            return BadRequest(new { success = false, message = "Lỗi khi lấy lịch sử đơn hàng." });
         }
     }
 }

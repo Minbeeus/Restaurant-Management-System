@@ -1,0 +1,106 @@
+[
+  {
+    "id": "TC-E2E-DESK-01",
+    "viewport": "Desktop 1920x1080",
+    "scenario": "Admin Login Page Render & Structure",
+    "status": "PASS",
+    "evidenceFile": "01_desktop_admin_login.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-DESK-02",
+    "viewport": "Desktop 1920x1080",
+    "scenario": "Admin Authentication & Dashboard Access",
+    "status": "PASS",
+    "evidenceFile": "02_desktop_admin_dashboard.png",
+    "notes": "URL: https://pizzacorner.cloud/admin/dashboard"
+  },
+  {
+    "id": "TC-E2E-DESK-03",
+    "viewport": "Desktop 1920x1080",
+    "scenario": "Floorplan & Table Management Render",
+    "status": "PASS",
+    "evidenceFile": "03_desktop_admin_tables.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-DESK-04",
+    "viewport": "Desktop 1920x1080",
+    "scenario": "Revenue Report & Export CSV Control",
+    "status": "PASS",
+    "evidenceFile": "04_desktop_admin_revenue_report.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-LAP-01",
+    "viewport": "Laptop 1366x768",
+    "scenario": "POS Shared Login Keypad & Viewport",
+    "status": "PASS",
+    "evidenceFile": "05_laptop_pos_login.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-LAP-02",
+    "viewport": "Laptop 1366x768",
+    "scenario": "KDS Login Interface Render",
+    "status": "PASS",
+    "evidenceFile": "06_laptop_kds_login.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-TAB-01",
+    "viewport": "Tablet POS 1024x768",
+    "scenario": "POS Tables & Cashier Layout (No Horizontal Scroll Overflow)",
+    "status": "PASS",
+    "evidenceFile": "07_tablet_pos_dashboard.png",
+    "notes": "ScrollWidth: 1024px / Viewport: 1024px"
+  },
+  {
+    "id": "TC-E2E-TAB-02",
+    "viewport": "Tablet POS 1024x768",
+    "scenario": "Customer Payment Display Screen (/customer-display)",
+    "status": "PASS",
+    "evidenceFile": "08_tablet_customer_display.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-MOB-01",
+    "viewport": "Mobile QR 390x844",
+    "scenario": "QR Menu Initial Load (Recognize Table A01)",
+    "status": "PASS",
+    "evidenceFile": "09_mobile_qr_menu.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-MOB-02",
+    "viewport": "Mobile QR 390x844",
+    "scenario": "Bottom Drawer Modifier & Topping Modal",
+    "status": "PASS",
+    "evidenceFile": "10_mobile_qr_bottom_drawer.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-MOB-03",
+    "viewport": "Mobile QR 390x844",
+    "scenario": "QR Cart Modal & Voucher Section",
+    "status": "PASS",
+    "evidenceFile": "11_mobile_qr_cart_modal.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-MOB-04",
+    "viewport": "Mobile QR 390x844",
+    "scenario": "QR Order Tracking Screen (/qr/status)",
+    "status": "PASS",
+    "evidenceFile": "12_mobile_qr_order_status.png",
+    "notes": ""
+  },
+  {
+    "id": "TC-E2E-MOB-05",
+    "viewport": "Mobile QR 390x844",
+    "scenario": "Invalid QR Token Graceful Error Display",
+    "status": "PASS",
+    "evidenceFile": "13_mobile_qr_invalid_token_error.png",
+    "notes": ""
+  }
+]

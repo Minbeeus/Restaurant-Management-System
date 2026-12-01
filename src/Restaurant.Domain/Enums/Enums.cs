@@ -103,7 +103,8 @@ public enum LoyaltyTransactionType
 {
     Earn = 0,
     Redeem = 1,
-    Reversal = 2
+    Reversal = 2,
+    ManualAdjustment = 3
 }
 
 public enum StocktakeStatus

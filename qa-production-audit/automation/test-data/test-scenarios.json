@@ -1,0 +1,73 @@
+{
+  "auth": {
+    "validAdmin": { "username": "admin", "password": "Admin123!" },
+    "invalidPassword": { "username": "admin", "password": "WrongPassword!" },
+    "nonExistentUser": { "username": "user_not_exist_999", "password": "AnyPassword123" },
+    "validManagerPin": { "pinCode": "026478" },
+    "validCashierPin": { "pinCode": "002007" },
+    "validChefPin": { "pinCode": "147852" },
+    "invalidPin": { "pinCode": "999999" },
+    "boundaryEmptyPin": { "pinCode": "" },
+    "boundaryShortPin": { "pinCode": "123" },
+    "securitySqliUsername": { "username": "' OR 1=1 --", "password": "RandomPassword" },
+    "securityXssUsername": { "username": "<script>alert(1)</script>", "password": "RandomPassword" }
+  },
+  "admin": {
+    "testTable": {
+      "name": "[QA_TEST] Ban Thu Nghiem",
+      "capacity": 4,
+      "areaId": 1002,
+      "sortOrder": 99
+    },
+    "boundaryNegativeCapacity": {
+      "name": "[QA_TEST] Ban Am",
+      "capacity": -1,
+      "areaId": 1002
+    },
+    "boundaryZeroCapacity": {
+      "name": "[QA_TEST] Ban Khong",
+      "capacity": 0,
+      "areaId": 1002
+    },
+    "boundaryLongName": {
+      "name": "[QA_TEST] Ten Ban Sieu Dai Voi Do Dai Hon 255 Ky Tu De Kiem Tra Do Ben Cua He Thong Tren Giao Dien Va Co So Du Lieu - Pizza Conner Enterprise System - 01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789",
+      "capacity": 4,
+      "areaId": 1002
+    },
+    "securityXssTableName": {
+      "name": "[QA_TEST] <img src=x onerror=alert(1)>",
+      "capacity": 4,
+      "areaId": 1002
+    }
+  },
+  "pos": {
+    "cashPaymentExact": {
+      "amountTendered": 149000
+    },
+    "cashPaymentSurplus": {
+      "amountTendered": 200000
+    },
+    "cashPaymentInsufficient": {
+      "amountTendered": 50000
+    },
+    "boundaryZeroTendered": {
+      "amountTendered": 0
+    },
+    "boundaryNegativeTendered": {
+      "amountTendered": -100000
+    }
+  },
+  "qr": {
+    "validTableId": 1002,
+    "validToken": "QR_PIZZA_A01_8334d00bc36445c094673576aedaa575",
+    "invalidToken": "INVALID_TOKEN_TEST_XYZ",
+    "nonExistentTableId": 999999,
+    "validCustomer": {
+      "customerName": "[QA_TEST] Khach Hang Test",
+      "customerPhone": "0912345678"
+    },
+    "invalidPhone": "123",
+    "securityXssNote": "<script>alert('XSS_QR')</script>",
+    "securitySqliSearch": "' OR '1'='1"
+  }
+}

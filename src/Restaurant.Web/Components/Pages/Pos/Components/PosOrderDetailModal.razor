@@ -1,0 +1,314 @@
+@using Restaurant.Application.DTOs
+
+@if (IsOpen && OrderDetail != null)
+{
+    <div class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in">
+        <div class="bg-surface rounded-3xl shadow-2xl w-full max-w-3xl overflow-hidden border border-outline-variant flex flex-col max-h-[92vh]">
+            
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-outline-variant/60 flex justify-between items-center bg-surface-low shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-2xl">receipt_long</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-black text-lg text-on-surface m-0 leading-tight">
+                                Hóa Đơn @OrderDetail.OrderCode
+                            </h3>
+                            @if (OrderDetail.IsPaid)
+                            {
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 flex items-center gap-1">
+                                    <span class="material-symbols-outlined text-[13px]">check_circle</span>
+                                    Đã Thanh Toán
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                    Chờ Thanh Toán
+                                </span>
+                            }
+                        </div>
+                        <p class="text-xs text-on-surface-variant mt-0.5">
+                            @OrderDetail.TableName • @(string.IsNullOrEmpty(OrderDetail.TableAreaName) ? "Khu vực chung" : OrderDetail.TableAreaName) • @(OrderDetail.OrderType == "Takeaway" ? "Mang về" : "Tại bàn") • Tạo lúc: @OrderDetail.CreatedAt.ToString("HH:mm dd/MM/yyyy")
+                        </p>
+                    </div>
+                </div>
+                <button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-surface rounded-full transition-colors cursor-pointer"
+                        @onclick="Close">
+                    <span class="material-symbols-outlined text-xl">close</span>
+                </button>
+            </div>
+
+            <!-- Modal Body (Giao diện xem món riêng) -->
+            <div class="p-6 overflow-y-auto space-y-5 flex-1">
+                
+                <!-- 1. Metadata Quick Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="bg-surface-low p-3 rounded-2xl border border-outline-variant/50">
+                        <span class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Bàn Ăn</span>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="material-symbols-outlined text-[16px] text-primary">table_restaurant</span>
+                            <span class="font-bold text-sm text-on-surface truncate">@OrderDetail.TableName</span>
+                        </div>
+                    </div>
+                    <div class="bg-surface-low p-3 rounded-2xl border border-outline-variant/50">
+                        <span class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Khách Hàng</span>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="material-symbols-outlined text-[16px] text-primary">person</span>
+                            <span class="font-bold text-sm text-on-surface truncate" title="@OrderDetail.CustomerName">
+                                @(string.IsNullOrEmpty(OrderDetail.CustomerName) ? "Khách lẻ" : OrderDetail.CustomerName)
+                            </span>
+                        </div>
+                    </div>
+                    <div class="bg-surface-low p-3 rounded-2xl border border-outline-variant/50">
+                        <span class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Thu Ngân Lập Đơn</span>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="material-symbols-outlined text-[16px] text-primary">badge</span>
+                            <span class="font-bold text-sm text-on-surface truncate">
+                                @(string.IsNullOrEmpty(OrderDetail.CashierName) ? "Thu ngân" : OrderDetail.CashierName)
+                            </span>
+                        </div>
+                    </div>
+                    <div class="bg-surface-low p-3 rounded-2xl border border-outline-variant/50">
+                        <span class="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block">Phương Thức</span>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="material-symbols-outlined text-[16px] text-primary">payments</span>
+                            <span class="font-bold text-sm @(OrderDetail.IsPaid ? "text-emerald-600" : "text-amber-600") truncate">
+                                @OrderDetail.PaymentMethodName
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Bảng Danh Sách Món Ăn -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h4 class="font-black text-xs uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-[16px] text-primary">restaurant_menu</span>
+                            <span>Danh Sách Món Ăn Trong Hóa Đơn (@OrderDetail.Items.Count món)</span>
+                        </h4>
+                        <span class="text-[11px] text-on-surface-variant font-medium">Nhà hàng @AppConstants.RestaurantName</span>
+                    </div>
+
+                    <div class="border border-outline-variant/70 rounded-2xl overflow-hidden bg-surface shadow-2xs">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead class="bg-surface-low border-b border-outline-variant/50 text-on-surface-variant uppercase font-bold text-[11px]">
+                                    <tr>
+                                        <th class="p-3 w-10 text-center whitespace-nowrap">#</th>
+                                        <th class="p-3 whitespace-nowrap">Tên Món Ăn & Tùy Chọn</th>
+                                        <th class="p-3 text-center w-28 whitespace-nowrap">Trạng Thái Bếp</th>
+                                        <th class="p-3 text-center w-16 whitespace-nowrap">SL</th>
+                                        <th class="p-3 text-right w-24 whitespace-nowrap">Đơn Giá</th>
+                                        <th class="p-3 text-right w-28 whitespace-nowrap">Thành Tiền</th>
+                                    </tr>
+                                </thead>
+                            <tbody class="divide-y divide-outline-variant/30">
+                                @if (!OrderDetail.Items.Any())
+                                {
+                                    <tr>
+                                        <td colspan="6" class="p-8 text-center text-on-surface-variant italic">
+                                            Hóa đơn chưa có món ăn nào.
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    var itemIndex = 1;
+                                    @foreach (var item in OrderDetail.Items)
+                                    {
+                                        var isChild = item.IsComboChild || item.ParentItemId.HasValue;
+                                        <tr class="@(isChild ? "bg-surface-low/50" : "hover:bg-surface-low/30") transition-colors">
+                                            <td class="p-3 text-center font-mono text-on-surface-variant">
+                                                @(isChild ? "" : (itemIndex++).ToString())
+                                            </td>
+                                            <td class="p-3">
+                                                <div class="flex items-start gap-1.5">
+                                                    @if (isChild)
+                                                    {
+                                                        <span class="material-symbols-outlined text-[14px] text-primary/70 shrink-0 mt-0.5 ml-2">subdirectory_arrow_right</span>
+                                                        <div class="text-on-surface-variant font-medium">
+                                                            <span class="font-bold text-on-surface">@item.MenuItemName</span>
+                                                            @if (!string.IsNullOrEmpty(item.Note))
+                                                            {
+                                                                <span class="block text-[11px] text-amber-600 mt-0.5 italic">Ghi chú: @item.Note</span>
+                                                            }
+                                                        </div>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div>
+                                                            <span class="font-bold text-on-surface text-sm">@item.MenuItemName</span>
+                                                            @if (!string.IsNullOrEmpty(item.Note))
+                                                            {
+                                                                <span class="block text-[11px] text-amber-600 mt-0.5 italic flex items-center gap-1">
+                                                                    <span class="material-symbols-outlined text-[12px]">edit_note</span>
+                                                                    <span>Ghi chú: @item.Note</span>
+                                                                </span>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
+
+                                                <!-- Modifiers / Toppings -->
+                                                @if (item.Modifiers != null && item.Modifiers.Any())
+                                                {
+                                                    <div class="text-[11px] text-primary mt-1 ml-3 flex flex-wrap gap-1">
+                                                        @foreach (var mod in item.Modifiers)
+                                                        {
+                                                            <span class="px-2 py-0.5 bg-primary/10 text-primary rounded-md font-semibold">
+                                                                + @mod
+                                                            </span>
+                                                        }
+                                                    </div>
+                                                }
+                                            </td>
+                                            <td class="p-3 text-center">
+                                                @if (item.KitchenStatus == 0) // Pending
+                                                {
+                                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 inline-flex items-center gap-1">
+                                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                                        Chờ bếp
+                                                    </span>
+                                                }
+                                                else if (item.KitchenStatus == 1) // Processing
+                                                {
+                                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-600 border border-sky-500/30 inline-flex items-center gap-1">
+                                                        <span class="material-symbols-outlined text-[12px] animate-spin">skillet</span>
+                                                        Đang nấu
+                                                    </span>
+                                                }
+                                                else if (item.KitchenStatus == 2) // Done
+                                                {
+                                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 inline-flex items-center gap-1">
+                                                        <span class="material-symbols-outlined text-[12px]">check_circle</span>
+                                                        Đã xong
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-on-surface-variant text-[11px]">@item.KitchenStatusName</span>
+                                                }
+                                            </td>
+                                            <td class="p-3 text-center font-mono font-bold text-on-surface">
+                                                <span class="px-2 py-0.5 bg-surface-low rounded-lg border border-outline-variant/40">×@item.Quantity</span>
+                                            </td>
+                                            <td class="p-3 text-right font-mono text-on-surface-variant">
+                                                @if (item.UnitPrice > 0)
+                                                {
+                                                    <span>@item.UnitPrice.ToString("N0") đ</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-emerald-600 font-bold text-[11px]">Bao gồm</span>
+                                                }
+                                            </td>
+                                            <td class="p-3 text-right font-mono font-bold text-on-surface">
+                                                @(item.TotalPrice > 0 ? $"{item.TotalPrice:N0} đ" : "0 đ")
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Bảng Tổng Kết Tài Chính -->
+                <div class="bg-surface-low p-4 rounded-2xl border border-outline-variant/60 space-y-2.5 text-xs">
+                    <div class="flex justify-between items-center text-on-surface-variant">
+                        <span class="font-medium">Tiền Tạm Tính (SubTotal)</span>
+                        <span class="font-mono font-bold text-on-surface text-sm">@OrderDetail.SubTotal.ToString("N0") đ</span>
+                    </div>
+
+                    @if (OrderDetail.DiscountAmount > 0)
+                    {
+                        <div class="flex justify-between items-center text-error font-medium">
+                            <span>Chiết khấu / Giảm giá</span>
+                            <span class="font-mono font-bold">-@OrderDetail.DiscountAmount.ToString("N0") đ</span>
+                        </div>
+                    }
+
+                    @if (OrderDetail.TaxAmount > 0)
+                    {
+                        <div class="flex justify-between items-center text-on-surface-variant">
+                            <span>Thuế VAT (8%)</span>
+                            <span class="font-mono text-on-surface">@OrderDetail.TaxAmount.ToString("N0") đ</span>
+                        </div>
+                    }
+
+                    <div class="flex justify-between items-baseline pt-2.5 border-t border-outline-variant/50 font-bold">
+                        <span class="text-sm font-black text-on-surface uppercase">Tổng Tiền Thanh Toán</span>
+                        <span class="font-mono font-black text-2xl text-primary">@OrderDetail.TotalAmount.ToString("N0") đ</span>
+                    </div>
+
+                    @if (OrderDetail.IsPaid && OrderDetail.CashReceived > 0 && OrderDetail.PaymentMethodName.Contains("Tiền Mặt"))
+                    {
+                        <div class="flex justify-between items-center pt-2 border-t border-outline-variant/30 text-[11px] text-on-surface-variant">
+                            <span>Tiền khách đưa:</span>
+                            <span class="font-mono font-bold text-on-surface">@OrderDetail.CashReceived.ToString("N0") đ</span>
+                        </div>
+                        <div class="flex justify-between items-center text-[11px] text-on-surface-variant">
+                            <span>Tiền thừa thối lại:</span>
+                            <span class="font-mono font-bold text-emerald-600">@OrderDetail.ChangeAmount.ToString("N0") đ</span>
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(OrderDetail.Note))
+                    {
+                        <div class="pt-2 border-t border-outline-variant/30 text-[11px] text-on-surface-variant">
+                            <span class="font-bold">Ghi chú đơn hàng:</span> @OrderDetail.Note
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Modal Footer Buttons -->
+            <div class="px-6 py-4 border-t border-outline-variant/60 flex flex-wrap justify-between items-center gap-3 bg-surface-low shrink-0">
+                <button class="px-5 py-2.5 border border-outline-variant bg-surface text-on-surface rounded-xl text-xs font-bold hover:bg-surface-high transition-colors cursor-pointer"
+                        @onclick="Close">
+                    Đóng
+                </button>
+
+                <div class="flex items-center gap-2.5">
+                    <!-- Nút In K80 (chỉ mở form in khi người dùng muốn in ra máy in nhiệt K80) -->
+                    <button class="px-5 py-2.5 bg-surface hover:bg-primary/10 text-primary border border-primary/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs active:scale-95"
+                            @onclick="() => OnPrintK80.InvokeAsync(OrderDetail.OrderId)"
+                            title="Mở phiếu in nhiệt chuẩn 80mm">
+                        <span class="material-symbols-outlined text-base">print</span>
+                        <span>In Hóa Đơn K80</span>
+                    </button>
+
+                    <!-- Nút Thanh toán nhanh nếu đơn chưa thanh toán -->
+                    @if (!OrderDetail.IsPaid)
+                    {
+                        <button class="px-6 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold shadow-md hover:bg-emerald-700 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                                @onclick="() => OnOpenPayment.InvokeAsync()"
+                                title="Mở cổng thanh toán cho đơn hàng này">
+                            <span class="material-symbols-outlined text-base">payments</span>
+                            <span>Thanh Toán Ngay</span>
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
+    [Parameter] public BillDetailDto? OrderDetail { get; set; }
+    [Parameter] public EventCallback<int> OnPrintK80 { get; set; }
+    [Parameter] public EventCallback OnOpenPayment { get; set; }
+
+    private async Task Close()
+    {
+        IsOpen = false;
+        await IsOpenChanged.InvokeAsync(false);
+    }
+}

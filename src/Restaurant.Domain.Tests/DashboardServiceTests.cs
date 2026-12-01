@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Restaurant.Domain.Common;
 using Restaurant.Domain.Entities;
 using Restaurant.Domain.Enums;
 using Restaurant.Infrastructure.Persistence;
@@ -36,9 +37,7 @@ public class DashboardServiceTests
         );
 
         // Seed Orders for Today (anchored at midday local time to avoid midnight boundary crossing)
-        TimeZoneInfo tz;
-        try { tz = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time"); }
-        catch { tz = TimeZoneInfo.Local; }
+        var tz = TimeZoneHelper.RestaurantTimeZone;
         var localToday = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).Date;
         var nowUtc = TimeZoneInfo.ConvertTimeToUtc(localToday.AddHours(12), tz);
         var paidOrderToday = new Order

@@ -18,6 +18,7 @@ public class AreaService : IAreaService
     public async Task<List<AreaDto>> GetAllAsync()
     {
         return await _context.Areas
+            .AsNoTracking()
             .Include(a => a.Tables)
             .OrderBy(a => a.SortOrder)
             .Select(a => new AreaDto
@@ -35,6 +36,7 @@ public class AreaService : IAreaService
     public async Task<AreaDto?> GetByIdAsync(int id)
     {
         var area = await _context.Areas
+            .AsNoTracking()
             .Include(a => a.Tables)
             .FirstOrDefaultAsync(a => a.Id == id);
 

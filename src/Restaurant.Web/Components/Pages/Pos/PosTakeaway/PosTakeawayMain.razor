@@ -62,37 +62,39 @@
 
                         <!-- Items Table -->
                         <div class="border border-outline-variant rounded-xl overflow-hidden shadow-2xs">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="bg-surface-high text-on-surface-variant text-xs font-extrabold uppercase border-b border-outline-variant">
-                                        <th class="p-3">Món ăn / Đồ uống</th>
-                                        <th class="p-3 text-center">Số lượng</th>
-                                        <th class="p-3 text-right">Đơn giá</th>
-                                        <th class="p-3 text-right">Thành tiền</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-outline-variant/60 text-sm">
-                                    @foreach (var item in SelectedOrder.Items)
-                                    {
-                                        <tr class="hover:bg-surface-high/30">
-                                            <td class="p-3">
-                                                <div class="font-bold text-on-surface">@item.MenuItemName</div>
-                                                @if (item.Modifiers != null && item.Modifiers.Any())
-                                                {
-                                                    <div class="text-xs text-on-surface-variant mt-0.5">+ @string.Join(", ", item.Modifiers)</div>
-                                                }
-                                                @if (!string.IsNullOrEmpty(item.Note))
-                                                {
-                                                    <div class="text-xs italic text-amber-600">Ghi chú: @item.Note</div>
-                                                }
-                                            </td>
-                                            <td class="p-3 text-center font-extrabold text-primary">@item.Quantity</td>
-                                            <td class="p-3 text-right font-medium">@item.UnitPrice.ToString("N0")đ</td>
-                                            <td class="p-3 text-right font-extrabold text-on-surface">@item.TotalPrice.ToString("N0")đ</td>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-surface-high text-on-surface-variant text-xs font-extrabold uppercase border-b border-outline-variant">
+                                            <th class="p-3 whitespace-nowrap">Món ăn / Đồ uống</th>
+                                            <th class="p-3 text-center whitespace-nowrap">Số lượng</th>
+                                            <th class="p-3 text-right whitespace-nowrap">Đơn giá</th>
+                                            <th class="p-3 text-right whitespace-nowrap">Thành tiền</th>
                                         </tr>
-                                    }
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody class="divide-y divide-outline-variant/60 text-sm">
+                                        @foreach (var item in SelectedOrder.Items)
+                                        {
+                                            <tr class="hover:bg-surface-high/30">
+                                                <td class="p-3 whitespace-nowrap">
+                                                    <div class="font-bold text-on-surface">@item.MenuItemName</div>
+                                                    @if (item.Modifiers != null && item.Modifiers.Any())
+                                                    {
+                                                        <div class="text-xs text-on-surface-variant mt-0.5">+ @string.Join(", ", item.Modifiers)</div>
+                                                    }
+                                                    @if (!string.IsNullOrEmpty(item.Note))
+                                                    {
+                                                        <div class="text-xs italic text-amber-600">Ghi chú: @item.Note</div>
+                                                    }
+                                                </td>
+                                                <td class="p-3 text-center font-extrabold text-primary whitespace-nowrap">@item.Quantity</td>
+                                                <td class="p-3 text-right font-medium whitespace-nowrap">@item.UnitPrice.ToString("N0")đ</td>
+                                                <td class="p-3 text-right font-extrabold text-on-surface whitespace-nowrap">@item.TotalPrice.ToString("N0")đ</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
 
                         <!-- Summary -->
@@ -110,8 +112,8 @@
                                     </div>
                                 }
                                 <div class="flex justify-between text-xs text-on-surface-variant">
-                                    <span>Thuế (VAT 8% bóc tách):</span>
-                                    <span class="font-bold text-on-surface">@Math.Round(SelectedOrder.TotalAmount - (SelectedOrder.TotalAmount / 1.08m), 0).ToString("N0") đ</span>
+                                    <span>Thuế (VAT @Restaurant.Domain.Common.SystemConstants.FinancialDefaults.DefaultVatPercent% bóc tách):</span>
+                                    <span class="font-bold text-on-surface">@Math.Round(SelectedOrder.TotalAmount - (SelectedOrder.TotalAmount / Restaurant.Domain.Common.SystemConstants.FinancialDefaults.DefaultVatMultiplier), 0).ToString("N0") đ</span>
                                 </div>
                                 <div class="flex justify-between text-base font-black text-on-surface pt-2 border-t border-outline-variant">
                                     <span>TỔNG CẦN THU:</span>
@@ -183,57 +185,59 @@
                         else
                         {
                             <div class="border border-outline-variant rounded-2xl overflow-hidden shadow-2xs">
-                                <table class="w-full text-left border-collapse">
-                                    <thead>
-                                        <tr class="bg-surface-high text-on-surface-variant text-xs font-extrabold uppercase border-b border-outline-variant">
-                                            <th class="p-3.5">Mã đơn</th>
-                                            <th class="p-3.5">Trạng thái (Rule 2.1 & 17)</th>
-                                            <th class="p-3.5">Khách hàng</th>
-                                            <th class="p-3.5">Số điện thoại</th>
-                                            <th class="p-3.5">Thời gian</th>
-                                            <th class="p-3.5 text-right">Tổng tiền</th>
-                                            <th class="p-3.5 text-center">Kênh (Rule 4)</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-outline-variant/60 text-sm">
-                                        @foreach (var order in FilteredOrders)
-                                        {
-                                            var isSelected = SelectedOrder?.OrderId == order.OrderId;
-                                            <tr class="cursor-pointer transition-all duration-150 @(isSelected ? "bg-primary/10 font-bold border-l-4 border-l-primary" : "hover:bg-surface-high/50")"
-                                                @onclick="() => SelectOrder(order)"
-                                                @ondblclick="() => OpenDetailView(order)">
-                                                <td class="p-3.5 font-extrabold text-primary">@order.OrderCode</td>
-                                                <td class="p-3.5">
-                                                    <!-- Combined Status Display (Rule 2.1 & 17: Status + $ if paid) -->
-                                                    <span class="px-3 py-1 rounded-full text-xs font-black shadow-2xs inline-flex items-center gap-1 @GetStatusBadgeClass(order)">
-                                                        @order.DisplayStatus
-                                                    </span>
-                                                </td>
-                                                <td class="p-3.5 font-medium text-on-surface">@order.CustomerName</td>
-                                                <td class="p-3.5 font-medium text-on-surface-variant">@(string.IsNullOrEmpty(order.CustomerPhone) ? "N/A" : order.CustomerPhone)</td>
-                                                <td class="p-3.5 text-xs text-on-surface-variant">@order.CreatedAt.ToString("HH:mm dd/MM")</td>
-                                                <td class="p-3.5 text-right font-black text-primary text-base">@order.TotalAmount.ToString("N0")đ</td>
-                                                <td class="p-3.5 text-center">
-                                                    <!-- Channel Display (Rule 4: QR vs Cashier Name) -->
-                                                    @if (order.IsQrOrder)
-                                                    {
-                                                        <span class="inline-flex items-center gap-1 bg-purple-500/10 text-purple-700 dark:text-purple-300 px-2.5 py-1 rounded-lg text-xs font-extrabold border border-purple-500/30">
-                                                            <span class="material-symbols-outlined text-sm">qr_code_scanner</span>
-                                                            QR
-                                                        </span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="inline-flex items-center gap-1 bg-surface-high text-on-surface px-2.5 py-1 rounded-lg text-xs font-bold border border-outline-variant">
-                                                            <span class="material-symbols-outlined text-sm">badge</span>
-                                                            @order.OrderChannel
-                                                        </span>
-                                                    }
-                                                </td>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr class="bg-surface-high text-on-surface-variant text-xs font-extrabold uppercase border-b border-outline-variant">
+                                                <th class="p-3.5 whitespace-nowrap">Mã đơn</th>
+                                                <th class="p-3.5 whitespace-nowrap">Trạng thái</th>
+                                                <th class="p-3.5 whitespace-nowrap">Khách hàng</th>
+                                                <th class="p-3.5 whitespace-nowrap">Số điện thoại</th>
+                                                <th class="p-3.5 whitespace-nowrap">Thời gian</th>
+                                                <th class="p-3.5 text-right whitespace-nowrap">Tổng tiền</th>
+                                                <th class="p-3.5 text-center whitespace-nowrap">Kênh đặt</th>
                                             </tr>
-                                        }
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody class="divide-y divide-outline-variant/60 text-sm">
+                                            @foreach (var order in FilteredOrders)
+                                            {
+                                                var isSelected = SelectedOrder?.OrderId == order.OrderId;
+                                                <tr class="cursor-pointer transition-all duration-150 @(isSelected ? "bg-primary/10 font-bold border-l-4 border-l-primary" : "hover:bg-surface-high/50")"
+                                                    @onclick="() => SelectOrder(order)"
+                                                    @ondblclick="() => OpenDetailView(order)">
+                                                    <td class="p-3.5 font-extrabold text-primary whitespace-nowrap">@order.OrderCode</td>
+                                                    <td class="p-3.5 whitespace-nowrap">
+                                                        <!-- Combined Status Display -->
+                                                        <span class="px-3 py-1 rounded-full text-xs font-black shadow-2xs inline-flex items-center gap-1 @GetStatusBadgeClass(order)">
+                                                            @order.DisplayStatus
+                                                        </span>
+                                                    </td>
+                                                    <td class="p-3.5 font-medium text-on-surface whitespace-nowrap">@order.CustomerName</td>
+                                                    <td class="p-3.5 font-medium text-on-surface-variant whitespace-nowrap">@(string.IsNullOrEmpty(order.CustomerPhone) ? "N/A" : order.CustomerPhone)</td>
+                                                    <td class="p-3.5 text-xs text-on-surface-variant whitespace-nowrap">@order.CreatedAt.ToString("HH:mm dd/MM")</td>
+                                                    <td class="p-3.5 text-right font-black text-primary text-base whitespace-nowrap">@order.TotalAmount.ToString("N0")đ</td>
+                                                    <td class="p-3.5 text-center whitespace-nowrap">
+                                                        <!-- Channel Display -->
+                                                        @if (order.IsQrOrder)
+                                                        {
+                                                            <span class="inline-flex items-center gap-1 bg-purple-500/10 text-purple-700 dark:text-purple-300 px-2.5 py-1 rounded-lg text-xs font-extrabold border border-purple-500/30">
+                                                                <span class="material-symbols-outlined text-sm">qr_code_scanner</span>
+                                                                QR
+                                                            </span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="inline-flex items-center gap-1 bg-surface-high text-on-surface px-2.5 py-1 rounded-lg text-xs font-bold border border-outline-variant">
+                                                                <span class="material-symbols-outlined text-sm">badge</span>
+                                                                @order.OrderChannel
+                                                            </span>
+                                                        }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         }
                     </div>
@@ -458,7 +462,7 @@
         await LoadOrdersAsync();
 
         _hubConnection = new HubConnectionBuilder()
-            .WithUrl(Endpoints.GetHubUrl())
+            .WithUrl(Endpoints.GetHubUrl("pos"))
             .WithAutomaticReconnect()
             .Build();
 
@@ -607,6 +611,8 @@
         ShowCancelModal = false;
         await LoadOrdersAsync();
         IsDetailMode = false;
+        ToastMessage = "Đã xác thực mã PIN Quản lý & gửi yêu cầu hủy đơn mang về vào Trung tâm phê duyệt thành công!";
+        StateHasChanged();
     }
 
     private async Task CompleteOrderAsync()

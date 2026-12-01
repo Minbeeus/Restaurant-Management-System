@@ -23,20 +23,8 @@
         </div>
     </div>
 
-    <!-- Middle Section: Language Switcher & KDS Status -->
+    <!-- Middle Section: KDS Status -->
     <div class="flex items-center gap-6">
-        <!-- Language Switcher -->
-        <div class="flex items-center bg-surface-high border border-outline-variant rounded-full p-1 text-xs font-bold">
-            <button class="px-3 py-1 rounded-full transition-all cursor-pointer @(IsVietnamese ? "bg-primary text-on-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => ChangeLanguage("vi-VN")'>
-                🇻🇳 VI
-            </button>
-            <button class="px-3 py-1 rounded-full transition-all cursor-pointer @(!IsVietnamese ? "bg-primary text-on-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => ChangeLanguage("en-US")'>
-                🇬🇧 EN
-            </button>
-        </div>
-
         <!-- KDS Connection Status -->
         <div class="flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold @(IsKdsConnected ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400" : "bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400")">
             <span class="relative flex h-2.5 w-2.5">
@@ -391,14 +379,6 @@
         GlobalNotifications.Clear();
         _showNotificationDrawer = false;
         OnNotificationsChanged?.Invoke();
-    }
-
-    private void ChangeLanguage(string cultureCode)
-    {
-        var uri = new Uri(Navigation.Uri).PathAndQuery;
-        var cultureEscaped = Uri.EscapeDataString(cultureCode);
-        var uriEscaped = Uri.EscapeDataString(uri);
-        Navigation.NavigateTo($"/Culture/SetCulture?culture={cultureEscaped}&redirectUri={uriEscaped}", forceLoad: true);
     }
 
     public async ValueTask DisposeAsync()

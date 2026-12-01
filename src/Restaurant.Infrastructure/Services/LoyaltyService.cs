@@ -4,6 +4,7 @@ using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
 using Restaurant.Application.Resources;
 using Restaurant.Domain.Entities;
+using Restaurant.Domain.Enums;
 using Restaurant.Infrastructure.Persistence;
 
 namespace Restaurant.Infrastructure.Services;
@@ -12,11 +13,14 @@ public class LoyaltyService : ILoyaltyService
 {
     private readonly ApplicationDbContext _context;
     private readonly IStringLocalizer<SharedResources> _localizer;
+    private readonly ICurrentUserService? _currentUser;
 
-    public LoyaltyService(ApplicationDbContext context, IStringLocalizer<SharedResources> localizer)
+    public LoyaltyService(ApplicationDbContext context, IStringLocalizer<SharedResources> localizer,
+        ICurrentUserService? currentUser = null)
     {
         _context = context;
         _localizer = localizer;
+        _currentUser = currentUser;
     }
 
     public async Task<CustomerDto?> GetCustomerByPhoneAsync(string phoneNumber)
@@ -28,6 +32,11 @@ public class LoyaltyService : ILoyaltyService
 
         if (customer == null) return null;
 
+        return ToCustomerDto(customer);
+    }
+
+    private static CustomerDto ToCustomerDto(Customer customer)
+    {
         return new CustomerDto
         {
             Id = customer.Id,
@@ -37,40 +46,164 @@ public class LoyaltyService : ILoyaltyService
             TierName = customer.Tier?.Name ?? "Standard",
             DiscountPercent = customer.Tier?.DiscountPercent ?? 0m,
             TotalPoints = customer.TotalPoints,
-            AvailablePoints = customer.AvailablePoints
+            AvailablePoints = customer.AvailablePoints,
+            IsActive = !customer.IsDeleted
         };
     }
 
     public async Task<List<CustomerDto>> GetAllCustomersAsync()
     {
-        var customers = await _context.Customers
+        var customers = await _context.Customers.IgnoreQueryFilters()
             .AsNoTracking()
             .Include(c => c.Tier)
-            .Where(c => !c.IsDeleted)
             .OrderByDescending(c => c.TotalPoints)
+            .ThenBy(c => c.Id)
             .ToListAsync();
+        return customers.Select(ToCustomerDto).ToList();
+    }
 
-        return customers.Select(c => new CustomerDto
+    public Task<bool> DeactivateCustomerAsync(int customerId, CancellationToken cancellationToken) =>
+        SetCustomerActiveAsync(customerId, false, cancellationToken);
+
+    public Task<bool> ReactivateCustomerAsync(int customerId, CancellationToken cancellationToken) =>
+        SetCustomerActiveAsync(customerId, true, cancellationToken);
+
+    private async Task<bool> SetCustomerActiveAsync(int customerId, bool active, CancellationToken cancellationToken)
+    {
+        var customer = await _context.Customers.IgnoreQueryFilters()
+            .SingleOrDefaultAsync(customer => customer.Id == customerId, cancellationToken);
+        if (customer is null)
         {
-            Id = c.Id,
-            PhoneNumber = c.PhoneNumber,
-            FullName = c.FullName,
-            TierId = c.TierId,
-            TierName = c.Tier?.Name ?? "Standard",
-            DiscountPercent = c.Tier?.DiscountPercent ?? 0m,
-            TotalPoints = c.TotalPoints,
-            AvailablePoints = c.AvailablePoints
+            return false;
+        }
+
+        if (customer.IsDeleted == active)
+        {
+            var now = DateTime.UtcNow;
+            customer.IsDeleted = !active;
+            customer.DeletedAt = active ? null : now;
+            customer.UpdatedAt = now;
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        return true;
+    }
+
+    public async Task<List<CustomerPointsHistoryEntry>> GetCustomerPointsHistoryAsync(int customerId,
+        CancellationToken cancellationToken)
+    {
+        var entries = await _context.LoyaltyTransactions.AsNoTracking()
+            .Where(entry => entry.CustomerId == customerId)
+            .OrderByDescending(entry => entry.CreatedAt)
+            .ThenByDescending(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+
+        return entries.Select(entry =>
+        {
+            var description = entry.Description;
+            int? userId = null;
+            if (entry.Type == (int)LoyaltyTransactionType.ManualAdjustment &&
+                description?.Split('|', 5) is { Length: 5 } details &&
+                Guid.TryParseExact(details[0], "N", out _))
+            {
+                description = details[4];
+                userId = int.TryParse(details[1], out var actor) ? actor : null;
+            }
+
+            return new CustomerPointsHistoryEntry(entry.Type, entry.Points, description, userId,
+                entry.OrderId, entry.CreatedAt);
         }).ToList();
+    }
+
+    public async Task<CustomerDto?> AdjustCustomerPointsAsync(int customerId, CustomerPointsAdjustmentRequest request,
+        Guid operationId, CancellationToken cancellationToken)
+    {
+        if (_currentUser?.UserId is not int actorId)
+        {
+            throw new InvalidOperationException(_localizer["Customer_Adjust_Actor_Error"]);
+        }
+
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrEmpty(reason) || reason.Length > CustomerPointsAdjustmentRequest.MAX_REASON_LENGTH)
+        {
+            throw new InvalidOperationException(_localizer["Customer_Adjust_Reason_Error"]);
+        }
+
+        var customer = await _context.Customers.Include(customer => customer.Tier)
+            .SingleOrDefaultAsync(customer => customer.Id == customerId, cancellationToken);
+        if (customer is null)
+        {
+            return null;
+        }
+
+        var transactionType = (int)LoyaltyTransactionType.ManualAdjustment;
+        var operationPrefix = $"{operationId:N}|";
+        var description = $"{operationPrefix}{actorId}|{request.Points}|{request.ExpectedAvailablePoints}|{reason}";
+        // Keep the operation key with the ledger entry so retries also work after a restart.
+        var previous = await _context.LoyaltyTransactions.AsNoTracking()
+            .Where(entry => entry.CustomerId == customerId && entry.Type == transactionType
+                && entry.Description != null && entry.Description.StartsWith(operationPrefix))
+            .Select(entry => entry.Description)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (previous is not null)
+        {
+            if (!string.Equals(previous, description, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(_localizer["Customer_Adjust_Repeat_Error"]);
+            }
+
+            return ToCustomerDto(customer);
+        }
+
+        if (request.ExpectedAvailablePoints != customer.AvailablePoints)
+        {
+            throw new DbUpdateConcurrencyException("Customer available points changed.");
+        }
+
+        var points = request.Points ?? customer.AvailablePoints;
+        if (points <= 0 || points > customer.AvailablePoints)
+        {
+            throw new InvalidOperationException(_localizer["Customer_Adjust_Points_Error"]);
+        }
+
+        await using var transaction = _context.Database.IsRelational()
+            ? await _context.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var now = DateTime.UtcNow;
+        customer.AvailablePoints -= points;
+        customer.UpdatedAt = now;
+        // Check the balance concurrency tokens before inserting the ledger entry.
+        await _context.SaveChangesAsync(cancellationToken);
+        _context.LoyaltyTransactions.Add(new LoyaltyTransaction
+        {
+            CustomerId = customer.Id,
+            Type = transactionType,
+            Points = -points,
+            Description = description,
+            CreatedAt = now
+        });
+        await _context.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        return ToCustomerDto(customer);
     }
 
     public async Task<CustomerDto> CreateCustomerAsync(CreateCustomerRequest request)
     {
         var existing = await _context.Customers
+            .IgnoreQueryFilters()
             .Include(c => c.Tier)
             .FirstOrDefaultAsync(c => c.PhoneNumber == request.PhoneNumber);
 
         if (existing != null)
         {
+            if (existing.IsDeleted)
+            {
+                throw new InvalidOperationException(_localizer["Customer_Inactive_Phone"]);
+            }
+
             return new CustomerDto
             {
                 Id = existing.Id,
@@ -194,7 +327,8 @@ public class LoyaltyService : ILoyaltyService
 
         foreach (var tx in transactions)
         {
-            var customer = await _context.Customers.FirstOrDefaultAsync(c => c.Id == tx.CustomerId);
+            var customer = await _context.Customers.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(c => c.Id == tx.CustomerId);
             if (customer == null) continue;
 
             if (tx.Type == 0) // Rollback accumulation

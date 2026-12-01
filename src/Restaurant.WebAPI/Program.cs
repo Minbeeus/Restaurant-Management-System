@@ -98,6 +98,19 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = false,
         ClockSkew = TimeSpan.Zero
     };
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+            {
+                context.Token = accessToken;
+            }
+            return Task.CompletedTask;
+        }
+    };
 });
 
 builder.Services.AddAuthorization(options =>
@@ -106,7 +119,12 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("ManagerOrAdmin", policy => policy.RequireRole("Admin", "Manager"));
     options.AddPolicy("CashierAccess", policy => policy.RequireRole("Admin", "Cashier"));
     options.AddPolicy("ChefAccess", policy => policy.RequireRole("Chef"));
-    options.AddPolicy(Restaurant.Application.Common.Permissions.KdsAccess, policy => policy.RequireClaim("Permission", Restaurant.Application.Common.Permissions.KdsAccess));
+    options.AddPolicy(Restaurant.Application.Common.Permissions.KdsAccess, policy => 
+        policy.RequireAssertion(ctx => 
+            ctx.User.HasClaim("Permission", Restaurant.Application.Common.Permissions.KdsAccess) || 
+            ctx.User.IsInRole("Chef") || 
+            ctx.User.IsInRole("Admin") || 
+            ctx.User.IsInRole("Manager")));
 });
 
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
@@ -119,14 +137,33 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.SetIsOriginAllowed(_ => true)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
+        var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+        if (configuredOrigins != null && configuredOrigins.Length > 0 && !builder.Environment.IsDevelopment())
+        {
+            policy.WithOrigins(configuredOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
+        else
+        {
+            policy.SetIsOriginAllowed(_ => true)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        }
     });
 });
 
 var app = builder.Build();
+
+var forwardedHeadersOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+};
+forwardedHeadersOptions.KnownNetworks.Clear();
+forwardedHeadersOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeadersOptions);
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseCors("AllowAll");
@@ -169,7 +206,7 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"DB Initializer Exception: {ex.Message}");
+        app.Logger.LogError(ex, "DB Initializer Exception: {Message}", ex.Message);
     }
 }
 

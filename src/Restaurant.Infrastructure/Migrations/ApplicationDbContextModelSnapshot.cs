@@ -1594,6 +1594,27 @@ namespace Restaurant.Infrastructure.Migrations
                     b.ToTable("Suppliers");
                 });
 
+            modelBuilder.Entity("Restaurant.Domain.Entities.SystemSettingsRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SystemSettings");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Json = "{}"
+                        });
+                });
+
             modelBuilder.Entity("Restaurant.Domain.Entities.Table", b =>
                 {
                     b.Property<int>("Id")

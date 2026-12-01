@@ -911,9 +911,8 @@
             }
 
             var bytes = System.Text.Encoding.UTF8.GetBytes(csv.ToString());
-            var base64 = Convert.ToBase64String(bytes);
             var filename = $"DoiSoat_Ca_{_selectedShiftId}_{DateTime.Now:yyyyMMdd_HHmm}.csv";
-            await JS.InvokeVoidAsync("eval", $"const a = document.createElement('a'); a.href = 'data:text/csv;charset=utf-8;base64,{base64}'; a.download = '{filename}'; a.click();");
+            await JS.InvokeVoidAsync("downloadFileFromBytes", filename, "text/csv;charset=utf-8", bytes);
             SuccessMessage = $"✓ Đã xuất file {filename} thành công!";
         }
         catch (Exception ex)

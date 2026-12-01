@@ -1,5 +1,6 @@
 @code {
     [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string? InputId { get; set; }
     [Parameter] public string Placeholder { get; set; } = "";
     [Parameter] public string Value { get; set; } = "";
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
@@ -20,7 +21,7 @@
 <div class="mb-4 @Class">
     @if (!string.IsNullOrEmpty(Label))
     {
-        <label class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5 font-body">
+        <label for="@InputId" class="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5 font-body">
             @Label
             @if (Required)
             {
@@ -28,7 +29,7 @@
             }
         </label>
     }
-    <textarea class="w-full px-3.5 py-2.5 rounded-xl border bg-surface text-on-surface placeholder:text-on-surface-variant/50 text-sm font-body font-medium transition-all focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-50 disabled:bg-surface-low resize-y @(!string.IsNullOrEmpty(ErrorMessage) ? "border-red-500 focus:ring-red-300 focus:border-red-500" : "border-outline-variant/50 hover:border-outline")" 
+    <textarea id="@InputId" class="w-full px-3.5 py-2.5 rounded-xl border bg-surface text-on-surface placeholder:text-on-surface-variant/50 text-sm font-body font-medium transition-all focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-50 disabled:bg-surface-low resize-y @(!string.IsNullOrEmpty(ErrorMessage) ? "border-red-500 focus:ring-red-300 focus:border-red-500" : "border-outline-variant/50 hover:border-outline")"
               placeholder="@Placeholder"
               value="@Value" 
               @oninput="OnInput"

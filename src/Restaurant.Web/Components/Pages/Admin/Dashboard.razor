@@ -118,20 +118,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        try
-        {
-            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
-            if (authState?.User?.Identity?.IsAuthenticated != true)
-            {
-                Navigation.NavigateTo("/admin/login", forceLoad: true);
-                return;
-            }
-        }
-        catch
-        {
-            return;
-        }
-
         await LoadDashboardData();
 
         // 1. Periodic auto-refresh every 15 seconds

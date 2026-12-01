@@ -81,8 +81,8 @@
                             </div>
                         }
                         <div class="flex justify-between text-on-surface-variant">
-                            <span>Thuế (VAT 8% bóc tách):</span>
-                            <span class="font-bold text-on-surface">@Math.Round(Order.TotalAmount - (Order.TotalAmount / 1.08m), 0).ToString("N0") đ</span>
+                            <span>Thuế (VAT @Restaurant.Domain.Common.SystemConstants.FinancialDefaults.DefaultVatPercent% bóc tách):</span>
+                            <span class="font-bold text-on-surface">@Math.Round(Order.TotalAmount - (Order.TotalAmount / Restaurant.Domain.Common.SystemConstants.FinancialDefaults.DefaultVatMultiplier), 0).ToString("N0") đ</span>
                         </div>
                         <div class="flex justify-between text-base font-extrabold text-on-surface pt-1.5 border-t border-outline-variant/60">
                             <span>TỔNG CẦN THU:</span>
@@ -390,7 +390,7 @@
     protected override async Task OnInitializedAsync()
     {
         _hubConnection = new HubConnectionBuilder()
-            .WithUrl(Endpoints.GetHubUrl())
+            .WithUrl(Endpoints.GetHubUrl("pos"))
             .WithAutomaticReconnect()
             .Build();
 
@@ -548,7 +548,7 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            await JS.InvokeAsync<bool>("copyToClipboard", text);
             _copiedField = fieldName;
             StateHasChanged();
             await Task.Delay(2000);
@@ -614,12 +614,7 @@
         ErrorMessage = string.Empty;
         try
         {
-            var req = new GenerateVietQrRequest
-            {
-                OrderId = Order.OrderId,
-                BankName = "",
-                BankAccountNo = ""
-            };
+            var req = new GenerateVietQrRequest { OrderId = Order.OrderId };
             var response = await Http.PostAsJsonAsync("api/v1/payments/vietqr", req);
             if (response.IsSuccessStatusCode)
             {

@@ -1,6 +1,7 @@
 @page "/admin/system/settings"
 @rendermode InteractiveServer
 @layout Restaurant.Web.Components.Layout.AdminLayout
+@attribute [Authorize(Roles = "Admin")]
 @using Restaurant.Application.DTOs
 @using Restaurant.Web.Services
 @inject AdminApiClient ApiClient
@@ -10,7 +11,7 @@
         <h2 class="text-2xl font-headline-sm text-primary m-0">Cấu Hình Chung Hệ Thống</h2>
         <p class="text-on-surface-variant text-sm mt-1">Thông tin nhà hàng, thiết lập thuế suất VAT, phí phục vụ và nội dung in hóa đơn</p>
     </div>
-    <button class="bg-primary hover:bg-primary/90 text-on-primary px-5 py-2.5 rounded-xl font-label-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer" @onclick="SaveSettings" disabled="@_isSaving">
+    <button class="bg-primary hover:bg-primary/90 text-on-primary px-5 py-2.5 rounded-xl font-label-bold flex items-center gap-2 shadow-sm transition-all cursor-pointer" @onclick="SaveSettings" disabled="@(_isSaving || !_settingsLoaded)">
         <span class="material-symbols-outlined text-lg" data-icon="save">save</span>
         <span>@(_isSaving ? "Đang lưu..." : "Lưu Cấu Hình")</span>
     </button>
@@ -30,7 +31,7 @@
         <span class="material-symbols-outlined animate-spin text-4xl text-primary" data-icon="progress_activity">progress_activity</span>
     </div>
 }
-else
+else if (_settingsLoaded)
 {
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Thông tin thương hiệu & nhà hàng -->
@@ -118,6 +119,34 @@ else
             </div>
         </div>
 
+        <div class="bg-surface rounded-2xl p-6 shadow-sm border border-outline-variant/30 space-y-4 lg:col-span-2">
+            <h3 class="font-bold text-lg text-on-surface m-0">Tài khoản nhận chuyển khoản VietQR</h3>
+            @if (_settings.DeploymentVietQrAccount is { } deployment)
+            {
+                <p class="text-sm text-on-surface-variant">
+                    Tài khoản mặc định từ cấu hình ứng dụng:
+                    @deployment.Bank · @deployment.AccountNumber · @deployment.AccountHolder
+                </p>
+            }
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <label class="block text-sm">Mã ngân hàng (ví dụ VCB)
+                    <input class="w-full px-3 py-2 border rounded-xl" maxlength="40" @bind="_vietQrAccount.Bank" />
+                </label>
+                <label class="block text-sm">Số tài khoản
+                    <input class="w-full px-3 py-2 border rounded-xl" maxlength="34" @bind="_vietQrAccount.AccountNumber" />
+                </label>
+                <label class="block text-sm">Tên chủ tài khoản
+                    <input class="w-full px-3 py-2 border rounded-xl" maxlength="100" @bind="_vietQrAccount.AccountHolder" />
+                </label>
+            </div>
+            <p class="text-sm text-on-surface-variant">Để trống cả ba ô để dùng tài khoản mặc định từ cấu hình ứng dụng.</p>
+            <p class="text-sm text-on-surface-variant">
+                Trước khi lưu tài khoản mới, kiểm tra trong SePay rằng tài khoản đã được kết nối và webhook nhận giao dịch của tài khoản đó.
+                Mã QR đã mở vẫn có thể trỏ tới tài khoản cũ. Hãy xử lý các đơn đang chờ thanh toán hoặc giữ theo dõi tài khoản cũ
+                cho đến khi đối soát xong. Mở lại màn hình thanh toán để lấy mã mới trước khi khách chuyển khoản.
+            </p>
+        </div>
+
         <!-- Mẫu in hóa đơn (Receipt template) -->
         <div class="bg-surface rounded-2xl p-6 shadow-sm border border-outline-variant/30 space-y-4 lg:col-span-2">
             <div class="flex items-center gap-3 pb-3 border-b border-outline-variant/20">
@@ -140,12 +169,21 @@ else
                            @bind="_settings.ReceiptFooter" />
                 </div>
             </div>
+            <label class="block text-sm">
+                <input type="checkbox" @bind="_settings.CompactReceipt" />
+                Bố cục gọn cho hóa đơn K80
+            </label>
+            <p class="text-sm text-on-surface-variant">
+                Áp dụng khi mở bản xem trước và in hóa đơn. Chọn máy in trong hộp thoại in của trình duyệt.
+            </p>
         </div>
     </div>
 }
 
 @code {
     private SystemSettingsDto _settings = new();
+    private VietQrAccountSettingsDto _vietQrAccount = new();
+    private bool _settingsLoaded;
     private bool _isLoading = true;
     private bool _isSaving = false;
     private string? _feedbackMessage;
@@ -162,6 +200,8 @@ else
         try
         {
             _settings = await ApiClient.GetSystemSettingsAsync();
+            _vietQrAccount = _settings.VietQrAccount ?? new();
+            _settingsLoaded = true;
         }
         catch (Exception ex)
         {
@@ -176,20 +216,16 @@ else
 
     private async Task SaveSettings()
     {
+        if (!_settingsLoaded || _isSaving)
+            return;
+
         _isSaving = true;
         try
         {
-            var success = await ApiClient.SaveSystemSettingsAsync(_settings);
-            if (success)
-            {
-                _feedbackMessage = "Cấu hình hệ thống đã được lưu thành công!";
-                _isError = false;
-            }
-            else
-            {
-                _feedbackMessage = "Lưu cấu hình thất bại!";
-                _isError = true;
-            }
+            _settings.VietQrAccount = _vietQrAccount;
+            await ApiClient.SaveSystemSettingsAsync(_settings);
+            _feedbackMessage = "Cấu hình hệ thống đã được lưu thành công!";
+            _isError = false;
         }
         catch (Exception ex)
         {

@@ -1,6 +1,9 @@
 @using System.Net.Http.Json
+@using System.Text.Json
 @using Restaurant.Application.DTOs
+@using Restaurant.Web.Services
 @inject HttpClient Http
+@inject IAuthApiClient AuthApiClient
 
 @if (IsOpen)
 {
@@ -8,53 +11,78 @@
         <div class="bg-surface rounded-2xl shadow-2xl w-full max-w-xl border border-outline-variant overflow-hidden flex flex-col p-6 space-y-4">
             <!-- Header -->
             <div class="flex items-center justify-between border-b border-outline-variant pb-3">
-                <h3 class="font-bold text-lg text-error flex items-center gap-2">
-                    <span class="material-symbols-outlined">cancel</span>
-                    Hủy Đơn Hàng @TableName
+                <h3 class="font-bold text-lg text-rose-500 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-2xl">cancel</span>
+                    <span>Hủy Đơn Hàng @TableName</span>
                 </h3>
-                <button class="p-1 rounded-lg hover:bg-surface-high text-on-surface-variant cursor-pointer"
-                        @onclick="Close" disabled="@IsCancelling">
+                <button class="p-1 rounded-lg hover:bg-surface-high text-on-surface-variant cursor-pointer transition-colors"
+                        @onclick="Close" disabled="@IsProcessing">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
 
-            <!-- Reason & Notice Step -->
+            <!-- Body -->
             <div class="space-y-4">
+                <!-- Reason -->
                 <div>
                     <label class="block text-xs font-bold text-on-surface-variant uppercase mb-1">Lý do hủy đơn hàng (*)</label>
-                    <textarea class="w-full p-2.5 bg-surface-high border border-outline-variant rounded-xl text-sm focus:outline-none focus:border-primary resize-none h-24"
+                    <textarea class="w-full p-2.5 bg-surface-high border border-outline-variant rounded-xl text-sm focus:outline-none focus:border-primary resize-none h-20"
                               placeholder="Nhập chi tiết lý do hủy đơn (Khách đổi ý, nhầm món...)..."
                               @bind="CancelReason"></textarea>
                 </div>
 
-                <div class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-amber-800 dark:text-amber-300 text-xs font-medium flex items-center gap-2">
-                    <span class="material-symbols-outlined text-lg text-amber-600">info</span>
-                    <span>Hủy đơn hàng bắt buộc phải gửi yêu cầu đến Trung tâm phê duyệt để Quản lý/Admin xem xét và phê duyệt.</span>
+                <!-- Manager PIN Section -->
+                <div class="p-4 bg-amber-500/10 border border-amber-500/25 rounded-2xl space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-bold text-xs uppercase tracking-wide">
+                            <span class="material-symbols-outlined text-base text-amber-600">lock</span>
+                            <span>Mã PIN Quản Lý (Xác Thực Hủy Tại Quầy) (*)</span>
+                        </div>
+                        <span class="text-[10px] bg-amber-500/20 text-amber-800 dark:text-amber-200 px-2 py-0.5 rounded-full font-bold">6 chữ số</span>
+                    </div>
+
+                    <input type="password" maxlength="6"
+                           class="w-full p-2.5 text-center tracking-[0.5em] text-lg font-black bg-surface border border-outline-variant rounded-xl focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                           placeholder="••••••"
+                           @bind="ManagerPin" @bind:event="oninput" @onkeyup="HandlePinKeyUp" />
+
+                    <p class="text-[11px] text-on-surface-variant m-0 leading-tight">
+                        💡 Thao tác hủy đơn tại POS bắt buộc phải có mã PIN của Quản lý để xác thực.
+                    </p>
+                </div>
+
+                <!-- Surface Cancel & Approval Notice -->
+                <div class="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                    <span class="material-symbols-outlined text-amber-600 shrink-0 text-base">info</span>
+                    <span>Hủy đơn tại POS sẽ giải phóng bàn tại quầy (hủy bề mặt) và tự động gửi yêu cầu vào Trung tâm phê duyệt để Quản lý/Admin xét duyệt chính thức.</span>
                 </div>
 
                 @if (!string.IsNullOrEmpty(ErrorMessage))
                 {
-                    <p class="text-xs text-error font-medium text-center">@ErrorMessage</p>
+                    <div class="p-2.5 bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-semibold text-center">
+                        @ErrorMessage
+                    </div>
                 }
             </div>
 
             <!-- Footer Actions -->
             <div class="flex items-center justify-between gap-3 pt-3 border-t border-outline-variant">
-                <button class="px-4 py-2 border border-outline-variant rounded-xl text-xs font-bold hover:bg-surface-high cursor-pointer"
-                        @onclick="Close" disabled="@IsCancelling">Quay Lại</button>
+                <button class="px-5 py-2.5 border border-outline-variant rounded-xl text-xs font-bold hover:bg-surface-high cursor-pointer transition-colors"
+                        @onclick="Close" disabled="@IsProcessing">Quay Lại</button>
 
-                <button class="px-6 py-2.5 bg-error text-on-error rounded-xl text-xs font-black hover:bg-error/90 cursor-pointer flex items-center gap-2 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                        @onclick="SendForAdminApproval" disabled="@(IsCancelling || string.IsNullOrWhiteSpace(CancelReason))"
-                        title="Gửi yêu cầu đến Trung tâm phê duyệt để Quản lý duyệt trên Admin">
-                    @if (IsCancelling)
+                <button class="px-6 py-2.5 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        @onclick="ConfirmAndSendApprovalAsync"
+                        disabled="@(IsProcessing || string.IsNullOrWhiteSpace(CancelReason) || string.IsNullOrWhiteSpace(ManagerPin) || ManagerPin.Length != 6)"
+                        title="Xác thực mã PIN Quản lý và gửi yêu cầu hủy đơn vào Trung tâm phê duyệt">
+                    @if (IsProcessing)
                     {
-                        <span class="animate-spin rounded-full h-4 w-4 border-b-2 border-on-error"></span>
-                        <span>Đang gửi...</span>
+                        <span class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>
+                        <span>Đang xử lý...</span>
                     }
                     else
                     {
                         <span class="material-symbols-outlined text-sm">send</span>
-                        <span>Gửi Yêu Cầu Duyệt</span>
+                        <span>Xác Nhận & Gửi Phê Duyệt</span>
                     }
                 </button>
             </div>
@@ -71,50 +99,74 @@
     [Parameter] public EventCallback<(string Reason, string ManagerPin)> OnOrderCancelled { get; set; }
 
     private string CancelReason { get; set; } = string.Empty;
-    private bool IsCancelling { get; set; } = false;
+    private string ManagerPin { get; set; } = string.Empty;
+    private bool IsProcessing { get; set; } = false;
     private string ErrorMessage { get; set; } = string.Empty;
 
-    private async Task SendForAdminApproval()
+    private async Task HandlePinKeyUp(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && ManagerPin.Length == 6 && !string.IsNullOrWhiteSpace(CancelReason))
+        {
+            await ConfirmAndSendApprovalAsync();
+        }
+    }
+
+    private async Task ConfirmAndSendApprovalAsync()
     {
         if (string.IsNullOrWhiteSpace(CancelReason))
         {
-            ErrorMessage = "Vui lòng nhập lý do hủy đơn hàng trước khi gửi phê duyệt.";
+            ErrorMessage = "Vui lòng nhập lý do hủy đơn hàng.";
             return;
         }
 
-        IsCancelling = true;
+        if (string.IsNullOrWhiteSpace(ManagerPin) || ManagerPin.Length != 6)
+        {
+            ErrorMessage = "Vui lòng nhập đủ 6 chữ số mã PIN Quản lý.";
+            return;
+        }
+
+        IsProcessing = true;
         ErrorMessage = string.Empty;
 
         try
         {
+            // 1. Verify Manager PIN
+            var pinResult = await AuthApiClient.VerifyManagerPinDetailsAsync(ManagerPin.Trim());
+            if (!pinResult.IsValid)
+            {
+                ErrorMessage = pinResult.ErrorMessage ?? "Mã PIN Quản lý không chính xác. Vui lòng kiểm tra lại.";
+                return;
+            }
+
+            // 2. Submit to Approval Center
             var req = new CreateApprovalRequestDto
             {
                 Type = 7, // ApprovalType.CancelOrder
                 ReferenceId = OrderId,
                 Amount = OrderAmount,
                 Reason = CancelReason.Trim(),
-                Note = $"Yêu cầu hủy đơn hàng {TableName} (Mã #{OrderId}) từ POS"
+                Note = $"Yêu cầu hủy đơn hàng {TableName} (Mã #{OrderId}) từ POS - Đã xác thực bằng mã PIN Quản lý"
             };
 
             var res = await Http.PostAsJsonAsync("api/v1/approvals/create", req);
             if (res.IsSuccessStatusCode)
             {
-                await OnOrderCancelled.InvokeAsync((CancelReason, string.Empty));
+                // Surface cancellation at POS: notify parent component to clear table / order from UI
+                await OnOrderCancelled.InvokeAsync((CancelReason, ManagerPin));
                 await Close();
             }
             else
             {
-                var body = await res.Content.ReadAsStringAsync();
-                ErrorMessage = $"Lỗi gửi yêu cầu phê duyệt: {res.StatusCode}";
+                ErrorMessage = $"Lỗi gửi yêu cầu phê duyệt ({res.StatusCode}). Vui lòng thử lại.";
             }
         }
         catch (Exception ex)
         {
-            ErrorMessage = $"Không thể gửi yêu cầu phê duyệt: {ex.Message}";
+            ErrorMessage = $"Lỗi xử lý: {ex.Message}";
         }
         finally
         {
-            IsCancelling = false;
+            IsProcessing = false;
         }
     }
 
@@ -122,6 +174,7 @@
     {
         IsOpen = false;
         CancelReason = string.Empty;
+        ManagerPin = string.Empty;
         ErrorMessage = string.Empty;
         await IsOpenChanged.InvokeAsync(false);
     }

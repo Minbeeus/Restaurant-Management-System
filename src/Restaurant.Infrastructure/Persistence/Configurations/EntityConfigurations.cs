@@ -190,6 +190,9 @@ public class ConfigurationConfigurations :
     public void Configure(EntityTypeBuilder<Customer> builder)
     {
         builder.HasIndex(c => c.PhoneNumber).IsUnique();
+        builder.Property(c => c.AvailablePoints).IsConcurrencyToken();
+        builder.Property(c => c.TotalPoints).IsConcurrencyToken();
+        builder.Property(c => c.IsDeleted).IsConcurrencyToken();
     }
 
     public void Configure(EntityTypeBuilder<ComboGroup> builder)

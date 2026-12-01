@@ -21,6 +21,7 @@ public class TableService : ITableService
     public async Task<List<TableDto>> GetAllAsync()
     {
         return await _context.Tables
+            .AsNoTracking()
             .Include(t => t.Area)
             .Where(t => !t.IsDeleted && (t.Area == null || t.Area.IsActive))
             .OrderBy(t => t.SortOrder)
@@ -31,6 +32,7 @@ public class TableService : ITableService
     public async Task<List<TableDto>> GetByAreaIdAsync(int areaId)
     {
         return await _context.Tables
+            .AsNoTracking()
             .Include(t => t.Area)
             .Where(t => t.AreaId == areaId)
             .OrderBy(t => t.SortOrder)
@@ -41,6 +43,7 @@ public class TableService : ITableService
     public async Task<TableDto?> GetByIdAsync(int id)
     {
         var table = await _context.Tables
+            .AsNoTracking()
             .Include(t => t.Area)
             .FirstOrDefaultAsync(t => t.Id == id);
 
@@ -129,6 +132,12 @@ public class TableService : ITableService
     {
         var table = await _context.Tables.FindAsync(tableId);
         if (table == null) return null;
+
+        if (string.IsNullOrWhiteSpace(table.QrToken))
+        {
+            table.QrToken = _qrCodeService.GenerateSecureToken();
+            await _context.SaveChangesAsync();
+        }
 
         var orderUrl = $"{baseUrl.TrimEnd('/')}/order?tableId={table.Id}&token={table.QrToken}";
         return _qrCodeService.GenerateQrCodeImage(orderUrl);

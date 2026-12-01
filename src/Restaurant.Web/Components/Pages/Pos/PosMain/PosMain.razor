@@ -86,7 +86,14 @@ else
                 <span>Hủy Đơn</span>
             </button>
 
-            <!-- 5. Xong (Done & Send to Kitchen) -->
+            <!-- 5. Thanh Toán Nhanh -->
+            <button class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white rounded-xl font-bold text-sm flex items-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                    @onclick="HandleQuickPayAsync" disabled="@(CartItems == null || !CartItems.Any() || IsProcessing)">
+                <span class="material-symbols-outlined text-[20px]">payments</span>
+                <span>Thanh Toán Nhanh</span>
+            </button>
+
+            <!-- 6. Xong (Done & Send to Kitchen) -->
             <button class="px-6 py-2 bg-primary hover:bg-[#3d5600] active:scale-95 text-on-primary rounded-xl font-bold text-sm flex items-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50"
                     @onclick="HandleDoneAsync" disabled="@IsProcessing">
                 @if (IsProcessing)
@@ -97,7 +104,7 @@ else
                 else
                 {
                     <span class="material-symbols-outlined text-[20px]">send</span>
-                    <span>Hoàn Thành</span>
+                    <span>Gửi Bếp</span>
                 }
             </button>
         </div>
@@ -107,23 +114,41 @@ else
     <div class="flex flex-1 overflow-hidden">
         <!-- Cart Left Section (Strict ~30% Width - Always visible!) -->
         <div class="w-[30%] min-w-[320px] max-w-[440px] bg-surface border-r border-outline-variant flex flex-col shrink-0 shadow-xs z-20">
-            <OrderCart 
-                Items="CartItems" 
-                SelectedItemId="@EditingCartItemId"
-                TableName="@CurrentTableName"
-                OrderCode="@CurrentOrderCode"
-                IsTakeaway="IsTakeaway"
-                MemberDiscountPercent="@(SelectedMember?.DiscountPercent ?? 0m)"
-                MemberTierName="@(SelectedMember?.TierName ?? string.Empty)"
-                AppliedDiscount="AppliedDiscountAmount"
-                OnQuantityChanged="HandleCartQuantityChanged"
-                OnItemRemoved="HandleCartItemRemoved"
-                OnItemClicked="HandleCartItemClicked"
-                OnItemVoidRequested="HandleItemVoidRequested"
-                OnSendToKitchen="HandleSendToKitchenAsync"
-                OnPrintPreBill="HandlePrintPreBill"
-                OnTransferTable="HandleTransferTable"
-                OnMergeTable="HandleMergeTable" />
+            <div class="flex-1 overflow-hidden flex flex-col min-h-0">
+                <OrderCart 
+                    Items="CartItems" 
+                    SelectedItemId="@EditingCartItemId"
+                    TableName="@CurrentTableName"
+                    OrderCode="@CurrentOrderCode"
+                    IsTakeaway="IsTakeaway"
+                    MemberDiscountPercent="@(SelectedMember?.DiscountPercent ?? 0m)"
+                    MemberTierName="@(SelectedMember?.TierName ?? string.Empty)"
+                    AppliedDiscount="AppliedDiscountAmount"
+                    OnQuantityChanged="HandleCartQuantityChanged"
+                    OnItemRemoved="HandleCartItemRemoved"
+                    OnItemClicked="HandleCartItemClicked"
+                    OnItemVoidRequested="HandleItemVoidRequested"
+                    OnSendToKitchen="HandleSendToKitchenAsync"
+                    OnPrintPreBill="HandlePrintPreBill"
+                    OnTransferTable="HandleTransferTable"
+                    OnMergeTable="HandleMergeTable" />
+            </div>
+
+            <!-- Bottom Quick Actions for Cart -->
+            <div class="p-3 bg-surface border-t border-outline-variant grid grid-cols-2 gap-2.5 shrink-0">
+                <button class="py-2.5 px-3 bg-primary hover:bg-[#3d5600] active:scale-95 text-on-primary rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                        @onclick="HandleDoneAsync" disabled="@IsProcessing"
+                        title="Gửi các món chưa gửi xuống bếp chế biến">
+                    <span class="material-symbols-outlined text-[18px]">send</span>
+                    <span>Gửi Bếp</span>
+                </button>
+                <button class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                        @onclick="HandleQuickPayAsync" disabled="@(CartItems == null || !CartItems.Any() || IsProcessing)"
+                        title="Mở ngay màn hình thanh toán hóa đơn">
+                    <span class="material-symbols-outlined text-[18px]">payments</span>
+                    <span>Thanh Toán Nhanh</span>
+                </button>
+            </div>
         </div>
 
         <!-- Right Section (Strict ~70% Width): Menu Grid OR In-place Modify Option Builder -->
@@ -483,4 +508,19 @@ else
             <span class="material-symbols-outlined text-sm">close</span>
         </button>
     </div>
+}
+
+<!-- Direct Quick Payment Modal -->
+@if (ShowPaymentModalState && ActiveOrderId > 0)
+{
+    <PosPaymentModal 
+        @bind-IsOpen="ShowPaymentModalState"
+        OrderId="ActiveOrderId" 
+        OrderCode="@CurrentOrderCode" 
+        TableName="@CurrentTableName" 
+        SubTotal="@(CartItems?.Sum(i => i.TotalPrice) ?? 0m)" 
+        AppliedDiscount="AppliedDiscountAmount"
+        CustomerId="@SelectedMember?.Id"
+        CustomerPhone="@SelectedMember?.PhoneNumber"
+        OnPaymentCompleted="HandlePaymentCompleted" />
 }

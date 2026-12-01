@@ -25,64 +25,77 @@
 else
 {
     <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/30 overflow-hidden">
-        <table class="w-full text-left border-collapse">
-            <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold text-xs uppercase">
-                <tr>
-                    <th class="p-4 w-16 text-center">@L["Area_Header_ID"]</th>
-                    <th class="p-4 text-center">Mã NV</th>
-                    <th class="p-4">@L["Staff_Col_FullName"]</th>
-                    <th class="p-4">@L["Staff_Col_Username"]</th>
-                    <th class="p-4 text-center">@L["Staff_Col_Role"]</th>
-                    <th class="p-4">@L["Staff_Col_Phone"]</th>
-                    <th class="p-4 text-center">@L["Staff_Col_Status"]</th>
-                    <th class="p-4 text-center w-36">@L["Staff_Col_Actions"]</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var user in _users)
-                {
-                    <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
-                        <td class="p-4 text-center text-on-surface-variant">#@user.Id</td>
-                        <td class="p-4 text-center font-mono text-xs font-bold text-secondary">@(user.EmployeeCode ?? user.Id.ToString())</td>
-                        <td class="p-4 font-bold text-on-background">@user.FullName</td>
-                        <td class="p-4 font-mono text-sm text-primary">@@@user.Username</td>
-                        <td class="p-4 text-center">
-                            @if (user.RoleName == "Admin")
-                            {
-                                <span class="px-2.5 py-1 bg-primary/10 text-primary rounded-full text-xs font-bold border border-primary/20">Admin</span>
-                            }
-                            else if (user.RoleName == "Manager")
-                            {
-                                <span class="px-2.5 py-1 bg-secondary-container/40 text-secondary rounded-full text-xs font-bold border border-secondary/20">Manager</span>
-                            }
-                            else
-                            {
-                                <span class="px-2.5 py-1 bg-surface-variant text-on-surface-variant rounded-full text-xs font-bold">@user.RoleName</span>
-                            }
-                        </td>
-                        <td class="p-4 font-mono text-sm text-on-surface-variant">@(user.PhoneNumber ?? "---")</td>
-                        <td class="p-4 text-center">
-                            @if (user.IsActive)
-                            {
-                                <span class="px-2.5 py-1 bg-success-green/10 text-success-green rounded-full text-xs font-bold border border-success-green/20">@L["Staff_Active"]</span>
-                            }
-                            else
-                            {
-                                <span class="px-2.5 py-1 bg-on-surface-variant/10 text-on-surface-variant rounded-full text-xs font-bold">@L["Staff_Inactive"]</span>
-                            }
-                        </td>
-                        <td class="p-4 text-center space-x-1">
-                            <button class="text-on-surface-variant hover:text-primary hover:bg-primary-container/20 p-2 rounded-full transition-colors cursor-pointer" title="Chỉnh sửa nhân viên & mã PIN" @onclick="() => OpenEditModal(user)">
-                                <span class="material-symbols-outlined text-sm">edit</span>
-                            </button>
-                            <button class="text-on-surface-variant hover:text-primary hover:bg-primary-container/20 p-2 rounded-full transition-colors cursor-pointer" title="@(user.IsActive ? "Khóa tài khoản" : "Kích hoạt tài khoản")" @onclick="() => ToggleStatus(user.Id)">
-                                <span class="material-symbols-outlined text-sm">@(user.IsActive ? "lock" : "lock_open")</span>
-                            </button>
-                        </td>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold text-xs uppercase">
+                    <tr>
+                        <th class="p-4 w-16 text-center whitespace-nowrap">@L["Area_Header_ID"]</th>
+                        <th class="p-4 text-center whitespace-nowrap">Mã NV</th>
+                        <th class="p-4 whitespace-nowrap">@L["Staff_Col_FullName"]</th>
+                        <th class="p-4 whitespace-nowrap">@L["Staff_Col_Username"]</th>
+                        <th class="p-4 text-center whitespace-nowrap">@L["Staff_Col_Role"]</th>
+                        <th class="p-4 whitespace-nowrap">@L["Staff_Col_Phone"]</th>
+                        <th class="p-4 text-center whitespace-nowrap">@L["Staff_Col_Status"]</th>
+                        <th class="p-4 text-center w-36 whitespace-nowrap">@L["Staff_Col_Actions"]</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @if (!_users.Any())
+                    {
+                        <tr>
+                            <td colspan="8" class="p-10 text-center text-on-surface-variant">
+                                <div class="flex flex-col items-center justify-center gap-2">
+                                    <span class="material-symbols-outlined text-4xl opacity-40">groups</span>
+                                    <span class="font-bold text-sm">Chưa có dữ liệu nhân viên</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var user in _users)
+                    {
+                        <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
+                            <td class="p-4 text-center text-on-surface-variant whitespace-nowrap">#@user.Id</td>
+                            <td class="p-4 text-center font-mono text-xs font-bold text-secondary whitespace-nowrap">@(user.EmployeeCode ?? user.Id.ToString())</td>
+                            <td class="p-4 font-bold text-on-background whitespace-nowrap">@user.FullName</td>
+                            <td class="p-4 font-mono text-sm text-primary whitespace-nowrap">@@@user.Username</td>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if (user.RoleName == "Admin")
+                                {
+                                    <span class="px-2.5 py-1 bg-primary/10 text-primary rounded-full text-xs font-bold border border-primary/20">Admin</span>
+                                }
+                                else if (user.RoleName == "Manager")
+                                {
+                                    <span class="px-2.5 py-1 bg-secondary-container/40 text-secondary rounded-full text-xs font-bold border border-secondary/20">Manager</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2.5 py-1 bg-surface-variant text-on-surface-variant rounded-full text-xs font-bold">@user.RoleName</span>
+                                }
+                            </td>
+                            <td class="p-4 font-mono text-sm text-on-surface-variant whitespace-nowrap">@(user.PhoneNumber ?? "---")</td>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if (user.IsActive)
+                                {
+                                    <span class="px-2.5 py-1 bg-success-green/10 text-success-green rounded-full text-xs font-bold border border-success-green/20">@L["Staff_Active"]</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2.5 py-1 bg-on-surface-variant/10 text-on-surface-variant rounded-full text-xs font-bold">@L["Staff_Inactive"]</span>
+                                }
+                            </td>
+                            <td class="p-4 text-center space-x-1 whitespace-nowrap">
+                                <button class="text-on-surface-variant hover:text-primary hover:bg-primary-container/20 p-2 rounded-full transition-colors cursor-pointer inline-flex items-center justify-center" title="Chỉnh sửa nhân viên & mã PIN" @onclick="() => OpenEditModal(user)">
+                                    <span class="material-symbols-outlined text-sm">edit</span>
+                                </button>
+                                <button class="text-on-surface-variant hover:text-primary hover:bg-primary-container/20 p-2 rounded-full transition-colors cursor-pointer inline-flex items-center justify-center" title="@(user.IsActive ? "Khóa tài khoản" : "Kích hoạt tài khoản")" @onclick="() => ToggleStatus(user.Id)">
+                                    <span class="material-symbols-outlined text-sm">@(user.IsActive ? "lock" : "lock_open")</span>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
 using Restaurant.Domain.Entities;
@@ -12,17 +13,24 @@ public class ComboService : IComboService
     private readonly ApplicationDbContext _context;
     private readonly IAuditService _auditService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ILogger<ComboService> _logger;
 
-    public ComboService(ApplicationDbContext context, IAuditService auditService, ICurrentUserService currentUserService)
+    public ComboService(
+        ApplicationDbContext context,
+        IAuditService auditService,
+        ICurrentUserService currentUserService,
+        ILogger<ComboService>? logger = null)
     {
         _context = context;
         _auditService = auditService;
         _currentUserService = currentUserService;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ComboService>.Instance;
     }
 
     public async Task<List<ComboDetailDto>> GetAllCombosAsync()
     {
         var combos = await _context.MenuItems
+            .AsNoTracking()
             .Where(m => m.IsCombo)
             .Include(m => m.Category)
             .Include(m => m.ComboGroups)
@@ -39,6 +47,7 @@ public class ComboService : IComboService
     public async Task<ComboDetailDto?> GetComboByIdAsync(int id)
     {
         var combo = await _context.MenuItems
+            .AsNoTracking()
             .Include(m => m.Category)
             .Include(m => m.ComboGroups)
                 .ThenInclude(g => g.ComboItems)
@@ -228,7 +237,7 @@ public class ComboService : IComboService
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Audit log warning: {ex.Message}");
+                _logger.LogWarning(ex, "Audit log warning: {Message}", ex.Message);
             }
 
             await dbTransaction.CommitAsync();
@@ -397,7 +406,7 @@ public class ComboService : IComboService
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Audit log warning: {ex.Message}");
+                _logger.LogWarning(ex, "Audit log warning: {Message}", ex.Message);
             }
 
             await dbTransaction.CommitAsync();
@@ -426,7 +435,7 @@ public class ComboService : IComboService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Audit log warning: {ex.Message}");
+            _logger.LogWarning(ex, "Audit log warning: {Message}", ex.Message);
         }
         
         return true;
@@ -446,7 +455,7 @@ public class ComboService : IComboService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Audit log warning: {ex.Message}");
+            _logger.LogWarning(ex, "Audit log warning: {Message}", ex.Message);
         }
 
         return true;

@@ -63,49 +63,62 @@
 else
 {
     <div class="bg-surface rounded-2xl shadow-sm border border-outline-variant/30 overflow-hidden">
-        <table class="w-full text-left border-collapse">
-            <thead>
-                <tr class="bg-surface-container/50 border-b border-outline-variant/30 text-xs font-bold text-on-surface-variant uppercase tracking-wider">
-                    <th class="py-4 px-6">Mã Thiết Bị</th>
-                    <th class="py-4 px-6">Tên Máy / Vị Trí Quầy</th>
-                    <th class="py-4 px-6">Ngày Tạo</th>
-                    <th class="py-4 px-6">Trạng Thái</th>
-                    <th class="py-4 px-6 text-right">Thao Tác</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-outline-variant/20 text-sm">
-                @foreach (var reg in _registers)
-                {
-                    <tr class="hover:bg-surface-container/20 transition-colors">
-                        <td class="py-4 px-6 font-bold text-primary font-mono">@reg.Code</td>
-                        <td class="py-4 px-6 font-medium text-on-surface">@reg.Name</td>
-                        <td class="py-4 px-6 text-on-surface-variant text-xs">@reg.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
-                        <td class="py-4 px-6">
-                            @if (reg.IsActive)
-                            {
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                    Hoạt động
-                                </span>
-                            }
-                            else
-                            {
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
-                                    <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-                                    Tạm ngưng
-                                </span>
-                            }
-                        </td>
-                        <td class="py-4 px-6 text-right">
-                            <button type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer @(reg.IsActive ? "border-red-200 text-red-600 hover:bg-red-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50")"
-                                    @onclick="() => ToggleStatus(reg)">
-                                @(reg.IsActive ? "Vô hiệu hóa" : "Kích hoạt")
-                            </button>
-                        </td>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-surface-container/50 border-b border-outline-variant/30 text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                        <th class="py-4 px-6 whitespace-nowrap">Mã Thiết Bị</th>
+                        <th class="py-4 px-6 whitespace-nowrap">Tên Máy / Vị Trí Quầy</th>
+                        <th class="py-4 px-6 whitespace-nowrap">Ngày Tạo</th>
+                        <th class="py-4 px-6 whitespace-nowrap">Trạng Thái</th>
+                        <th class="py-4 px-6 text-right whitespace-nowrap">Thao Tác</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody class="divide-y divide-outline-variant/20 text-sm">
+                    @if (!_registers.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="p-10 text-center text-on-surface-variant">
+                                <div class="flex flex-col items-center justify-center gap-2">
+                                    <span class="material-symbols-outlined text-4xl opacity-40">point_of_sale</span>
+                                    <span class="font-bold text-sm">Chưa có thiết bị đăng ký</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var reg in _registers)
+                    {
+                        <tr class="hover:bg-surface-container/20 transition-colors">
+                            <td class="py-4 px-6 font-bold text-primary font-mono whitespace-nowrap">@reg.Code</td>
+                            <td class="py-4 px-6 font-medium text-on-surface whitespace-nowrap">@reg.Name</td>
+                            <td class="py-4 px-6 text-on-surface-variant text-xs whitespace-nowrap">@reg.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="py-4 px-6 whitespace-nowrap">
+                                @if (reg.IsActive)
+                                {
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                        Hoạt động
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
+                                        <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                                        Tạm ngưng
+                                    </span>
+                                }
+                            </td>
+                            <td class="py-4 px-6 text-right whitespace-nowrap">
+                                <button type="button" class="px-3 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer @(reg.IsActive ? "border-red-200 text-red-600 hover:bg-red-50" : "border-emerald-200 text-emerald-600 hover:bg-emerald-50")"
+                                        @onclick="() => ToggleStatus(reg)">
+                                    @(reg.IsActive ? "Vô hiệu hóa" : "Kích hoạt")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 

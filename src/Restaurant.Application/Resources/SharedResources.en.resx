@@ -1422,4 +1422,43 @@
   <data name="Customer_Col_AvailablePoints" xml:space="preserve">
     <value>Available Points</value>
   </data>
+  <data name="Customer_Search_Placeholder" xml:space="preserve"><value>Search by name or phone number</value></data>
+  <data name="Customer_List_Empty" xml:space="preserve"><value>No customers yet</value></data>
+  <data name="Customer_Search_Empty" xml:space="preserve"><value>No matching members</value></data>
+  <data name="Customer_Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Customer_Deactivate" xml:space="preserve"><value>Deactivate</value></data>
+  <data name="Customer_Deactivate_Confirm" xml:space="preserve"><value>Deactivate member {0} ({1})? Order and points history will be retained.</value></data>
+  <data name="Customer_Deactivate_Error" xml:space="preserve"><value>Could not deactivate the member. Try again.</value></data>
+  <data name="Customer_Inactive_Phone" xml:space="preserve"><value>This phone number belongs to an inactive member.</value></data>
+  <data name="Customer_Adjust_Title" xml:space="preserve"><value>Adjust points</value></data>
+  <data name="Customer_Adjust_Balance" xml:space="preserve"><value>Available points before adjustment: {0:N0}. Lifetime points: {1:N0}.</value></data>
+  <data name="Customer_Adjust_Reset" xml:space="preserve"><value>Set available points to zero</value></data>
+  <data name="Customer_Adjust_Amount" xml:space="preserve"><value>Points to deduct</value></data>
+  <data name="Customer_Adjust_Reason" xml:space="preserve"><value>Reason for adjustment</value></data>
+  <data name="Customer_Adjust_Confirm" xml:space="preserve"><value>Confirm deduction</value></data>
+  <data name="Customer_Adjust_Points_Error" xml:space="preserve"><value>Enter a positive whole number no greater than the available points.</value></data>
+  <data name="Customer_Adjust_Reason_Error" xml:space="preserve"><value>Enter a reason of 1 to 500 characters.</value></data>
+  <data name="Customer_Adjust_Save_Error" xml:space="preserve"><value>Could not save the adjustment. Retry or reload the list to check the balance.</value></data>
+  <data name="Customer_Adjust_Key_Error" xml:space="preserve"><value>The adjustment request key is invalid.</value></data>
+  <data name="Customer_Adjust_Repeat_Error" xml:space="preserve"><value>This request key was used for a different adjustment.</value></data>
+  <data name="Customer_Clear_Search" xml:space="preserve"><value>Clear filter</value></data>
+  <data name="Customer_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Customer_Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Customer_Inactive" xml:space="preserve"><value>Inactive</value></data>
+  <data name="Customer_Not_Active" xml:space="preserve"><value>The member does not exist or is inactive.</value></data>
+  <data name="Customer_Reactivate" xml:space="preserve"><value>Reactivate</value></data>
+  <data name="Customer_Reactivate_Confirm" xml:space="preserve"><value>Reactivate member {0} ({1})?</value></data>
+  <data name="Customer_Reactivate_Error" xml:space="preserve"><value>Could not reactivate the member. Please try again.</value></data>
+  <data name="Customer_Points_History" xml:space="preserve"><value>Points history</value></data>
+  <data name="Customer_History_Empty" xml:space="preserve"><value>No points transactions.</value></data>
+  <data name="Customer_History_Error" xml:space="preserve"><value>Could not load points history.</value></data>
+  <data name="Customer_History_Actor" xml:space="preserve"><value>Performed by user #{0}</value></data>
+  <data name="Customer_History_Order" xml:space="preserve"><value>Order #{0}</value></data>
+  <data name="Customer_History_Earn" xml:space="preserve"><value>Earned</value></data>
+  <data name="Customer_History_Redeem" xml:space="preserve"><value>Redeemed</value></data>
+  <data name="Customer_History_Reversal" xml:space="preserve"><value>Reversal</value></data>
+  <data name="Customer_Reload" xml:space="preserve"><value>Reload list</value></data>
+  <data name="Customer_Adjust_After" xml:space="preserve"><value>Available points after adjustment: {0:N0}.</value></data>
+  <data name="Customer_Adjust_Conflict" xml:space="preserve"><value>The balance or status changed. Reload the list and review before confirming again.</value></data>
+  <data name="Customer_Adjust_Actor_Error" xml:space="preserve"><value>Could not identify the administrator performing the adjustment.</value></data>
 </root>

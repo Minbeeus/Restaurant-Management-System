@@ -9,6 +9,7 @@ public interface IAuthApiClient
     Task<LoginResponse?> QuickLoginAsync(QuickLoginRequest request);
     Task<PinLoginResponse?> PinLoginAsync(PinLoginRequest request);
     Task<bool> VerifyManagerPinAsync(string pinCode);
+    Task<(bool IsValid, string? ErrorMessage)> VerifyManagerPinDetailsAsync(string pinCode);
 }
 
 public class AuthApiClient : IAuthApiClient
@@ -69,13 +70,43 @@ public class AuthApiClient : IAuthApiClient
 
     public async Task<bool> VerifyManagerPinAsync(string pinCode)
     {
-        var response = await _httpClient.PostAsJsonAsync("/api/v1/auth/verify-manager-pin", new VerifyPinRequest { PinCode = pinCode });
-        if (response.IsSuccessStatusCode)
+        var result = await VerifyManagerPinDetailsAsync(pinCode);
+        return result.IsValid;
+    }
+
+    public async Task<(bool IsValid, string? ErrorMessage)> VerifyManagerPinDetailsAsync(string pinCode)
+    {
+        try
         {
-            var result = await response.Content.ReadFromJsonAsync<ApiResponse<VerifyPinResult>>();
-            return result?.Data?.IsValid ?? false;
+            var response = await _httpClient.PostAsJsonAsync("/api/v1/auth/verify-manager-pin", new VerifyPinRequest { PinCode = pinCode });
+
+            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                var errorResult = await response.Content.ReadFromJsonAsync<ApiResponse<object>>();
+                var errorObj = errorResult?.Error as System.Text.Json.JsonElement?;
+                var msg = errorObj?.GetProperty("message").GetString() ?? "Mã PIN bị khóa do nhập sai nhiều lần.";
+                return (false, msg);
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<ApiResponse<VerifyPinResult>>();
+                if (result?.Data?.IsValid == true)
+                {
+                    return (true, null);
+                }
+
+                var errorObj = result?.Error as System.Text.Json.JsonElement?;
+                var msg = errorObj?.GetProperty("message").GetString() ?? "Mã PIN Quản lý không chính xác.";
+                return (false, msg);
+            }
+
+            return (false, "Không thể xác thực mã PIN. Vui lòng thử lại.");
         }
-        return false;
+        catch (Exception ex)
+        {
+            return (false, $"Lỗi kết nối xác thực PIN: {ex.Message}");
+        }
     }
 }
 

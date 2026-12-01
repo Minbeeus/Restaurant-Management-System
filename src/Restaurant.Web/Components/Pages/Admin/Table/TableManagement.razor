@@ -5,9 +5,28 @@
 @using Restaurant.Web.Services
 @inject TableApiClient ApiClient
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
-<div class="flex flex-col h-full max-h-full overflow-hidden select-none">
+<div class="flex flex-col h-full max-h-full overflow-hidden select-none relative">
+    @if (!string.IsNullOrEmpty(_qrErrorMessage))
+    {
+        <div class="fixed top-5 right-5 z-50 bg-red-600 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-red-500 animate-fade-in pointer-events-auto">
+            <span class="material-symbols-outlined text-lg shrink-0">error</span>
+            <span class="text-xs font-bold flex-1 leading-snug">@_qrErrorMessage</span>
+            <button class="text-white/80 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded cursor-pointer"
+                    @onclick="() => _qrErrorMessage = null">✕</button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(_qrSuccessMessage))
+    {
+        <div class="fixed top-5 right-5 z-50 bg-emerald-600 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-emerald-500 animate-fade-in pointer-events-auto">
+            <span class="material-symbols-outlined text-lg shrink-0">check_circle</span>
+            <span class="text-xs font-bold flex-1 leading-snug">@_qrSuccessMessage</span>
+            <button class="text-white/80 hover:text-white text-xs font-bold px-1.5 py-0.5 rounded cursor-pointer"
+                    @onclick="() => _qrSuccessMessage = null">✕</button>
+        </div>
+    }
     <!-- Header -->
     <div class="flex flex-wrap justify-between items-center mb-2 gap-2 shrink-0">
         <h2 class="text-base md:text-lg font-bold text-primary flex items-center gap-1.5">
@@ -94,54 +113,24 @@
             
             @if (_viewMode == "Canvas")
             {
-                <!-- Canvas Area with Zero Scrollbars -->
-                <div id="floorplan-container" class="flex-1 bg-surface-container-lowest rounded-xl shadow-inner border border-outline-variant/30 overflow-hidden relative flex items-center justify-center p-2 min-h-0 select-none">
-                    
-                    @if (_isEditMode)
-                    {
-                        <div class="absolute top-2 left-2 bg-surface/90 backdrop-blur px-2.5 py-1 rounded shadow-xs text-[11px] font-bold text-on-surface z-30 flex items-center gap-1.5 border border-outline-variant/30">
-                            <span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-                            <span>@L["Table_Editing_Hint"]</span>
-                            @if (_hasCollision)
-                            {
-                                <span class="text-error ml-1">- @L["Table_Collision_Error"]</span>
-                            }
-                        </div>
-                    }
-
-                    <!-- Scaler element: exact 1240x720 base dimensions, scaled dynamically to 100% of container -->
-                    <div id="floorplan-scaler" class="relative origin-center shrink-0 transition-transform duration-75" style="width: 1240px; height: 720px;">
-                        <div id="floorplan-canvas" class="relative w-[1240px] h-[720px] touch-none @(_isEditMode ? "edit-mode bg-grid-pattern" : "bg-grid-pattern-light")">
-                            @if (_showFloorplanBackground)
-                            {
-                                <img src="images/restaurant_floorplan.svg" 
-                                     alt="Sơ đồ mặt bằng quán" 
-                                     class="absolute left-0 top-0 pointer-events-none select-none transition-opacity duration-300"
-                                     style="width: 1240px; height: 720px; z-index: 1; opacity: 0.9;" />
-                            }
-
-                            @foreach (var table in _currentTables)
-                            {
-                                var (posX, posY, width, height) = GetTableDisplayCoordinates(table);
-                                <div class="table-element absolute select-none flex flex-col items-center justify-center cursor-pointer @GetTableShapeClass(table) @GetTableStatusClass(table) @(_isEditMode ? "hover:ring-2 hover:ring-primary shadow-md active:scale-95 z-20" : "hover:shadow-lg transition-shadow z-10")"
-                                     data-id="@table.Id"
-                                     style="left: 0; top: 0; transform: translate(@(posX)px, @(posY)px); width: @(width)px; height: @(height)px;"
-                                     @onclick="() => OnTableClicked(table)">
-                                    
-                                    <span class="font-black text-on-background pointer-events-none @(table.Width < 60 ? "text-[11px]" : "text-xs") leading-none">@table.Name</span>
-                                    @if (_currentAreaId == 0 && !string.IsNullOrEmpty(table.AreaName))
-                                    {
-                                        <span class="text-[8px] font-bold text-primary/80 pointer-events-none mt-0.5 leading-none">@table.AreaName</span>
-                                    }
-                                    @if (table.Width >= 55 && table.Height >= 55)
-                                    {
-                                        <span class="text-[9px] font-medium text-on-surface-variant pointer-events-none mt-0.5 leading-none">@table.Capacity @L["Table_Capacity_Unit"]</span>
-                                    }
-                                </div>
-                            }
-                        </div>
-                    </div>
-                </div>
+                <TableMapView
+                    Tables="@_mapTables"
+                    SelectedAreaId="@_currentAreaId"
+                    SelectedTableId="@_selectedTable?.Id"
+                    IsEditMode="@_isEditMode"
+                    IsPosMode="false"
+                    ShowBackground="@_showFloorplanBackground"
+                    HasCollision="@_hasCollision"
+                    ContainerId="floorplan-container"
+                    ScalerId="floorplan-scaler"
+                    CanvasId="floorplan-canvas"
+                    OnTableClick="@(async item => {
+                        var t = _currentTables.FirstOrDefault(x => x.Id == item.Id);
+                        if (t != null) await OnTableClicked(t);
+                    })"
+                    OnBackgroundClick="@(() => {
+                        if (!_isEditMode) _selectedTable = null;
+                    })" />
 
                 <!-- Side Panel (Visible when a table is clicked in Edit mode, or for QR download in View mode) -->
                 @if (_selectedTable != null)
@@ -198,10 +187,21 @@
                             else
                             {
                                 <!-- View mode actions -->
-                                <a href="@GetQrCodeUrl(_selectedTable.Id)" target="_blank" class="w-full flex items-center justify-center gap-1.5 py-2 bg-primary text-on-primary rounded-lg text-xs font-semibold shadow-xs hover:bg-primary/90 transition-colors">
-                                    <span class="material-symbols-outlined text-base" data-icon="qr_code_2">qr_code_2</span>
-                                    <span>@L["Table_Download_QR"]</span>
-                                </a>
+                                <button type="button" 
+                                        class="w-full flex items-center justify-center gap-1.5 py-2 bg-primary text-on-primary rounded-lg text-xs font-semibold shadow-xs hover:bg-primary/90 transition-colors cursor-pointer disabled:opacity-50"
+                                        disabled="@(_downloadingQrTableId == _selectedTable.Id)"
+                                        @onclick="() => DownloadQrCodeAsync(_selectedTable)">
+                                    @if (_downloadingQrTableId == _selectedTable.Id)
+                                    {
+                                        <span class="animate-spin rounded-full h-3.5 w-3.5 border-2 border-white border-t-transparent inline-block"></span>
+                                        <span>Đang tải...</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="material-symbols-outlined text-base" data-icon="qr_code_2">qr_code_2</span>
+                                        <span>@L["Table_Download_QR"]</span>
+                                    }
+                                </button>
                             }
                         </div>
                     </div>
@@ -226,54 +226,67 @@
                     </div>
 
                     <div class="flex-1 bg-surface-container-lowest rounded-xl shadow-xs border border-outline-variant/30 overflow-auto min-h-0">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-semibold sticky top-0 z-10">
-                                <tr>
-                                    <th class="p-3 text-center w-16">@L["Area_Header_ID"]</th>
-                                    <th class="p-3 font-semibold">@L["Table_Name_Label"]</th>
-                                    <th class="p-3 font-semibold">@L["Table_Header_Capacity"]</th>
-                                    <th class="p-3 font-semibold text-center">@L["Area_Header_Status"]</th>
-                                    <th class="p-3 font-semibold text-center w-40">@L["Area_Header_Actions"]</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (!FilteredTables.Any())
-                                {
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-semibold sticky top-0 z-10">
                                     <tr>
-                                        <td colspan="5" class="p-8 text-center text-on-surface-variant">@L["Table_No_Tables_Found"]</td>
+                                        <th class="p-3 text-center w-16 whitespace-nowrap">@L["Area_Header_ID"]</th>
+                                        <th class="p-3 font-semibold whitespace-nowrap">@L["Table_Name_Label"]</th>
+                                        <th class="p-3 font-semibold whitespace-nowrap">@L["Table_Header_Capacity"]</th>
+                                        <th class="p-3 font-semibold text-center whitespace-nowrap">@L["Area_Header_Status"]</th>
+                                        <th class="p-3 font-semibold text-center w-40 whitespace-nowrap">@L["Area_Header_Actions"]</th>
                                     </tr>
-                                }
-                                @foreach (var table in FilteredTables)
-                                {
-                                    <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
-                                        <td class="p-3 text-center text-on-surface-variant">#@table.Id</td>
-                                        <td class="p-3 font-bold text-on-background">@table.Name</td>
-                                        <td class="p-3 text-on-surface-variant">@table.Capacity @L["Table_Capacity_Unit"]</td>
-                                        <td class="p-3 text-center">
-                                            @if (table.Status == 0)
-                                            {
-                                                <span class="px-2 py-0.5 bg-success-green/10 text-success-green rounded text-[11px] font-bold border border-success-green/20">@L["Table_Status_Available"]</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="px-2 py-0.5 bg-error-container/20 text-error rounded text-[11px] font-bold border border-error/20">@L["Table_Status_Occupied"]</span>
-                                            }
-                                        </td>
-                                        <td class="p-3 text-center space-x-1">
-                                            <a href="@GetQrCodeUrl(table.Id)" target="_blank" class="text-secondary hover:bg-secondary-container p-1.5 rounded-full transition-colors inline-block" title="@L["Table_Download_QR"]">
-                                                <span class="material-symbols-outlined text-sm" data-icon="qr_code_2">qr_code_2</span>
-                                            </a>
-                                            <button class="text-primary hover:bg-primary-container p-1.5 rounded-full transition-colors" title="@L["Common_Edit"]" @onclick="() => OpenEditModal(table)">
-                                                <span class="material-symbols-outlined text-sm" data-icon="edit">edit</span>
-                                            </button>
-                                            <button class="text-error hover:bg-error-container p-1.5 rounded-full transition-colors disabled:opacity-50" title="@L["Common_Delete"]" @onclick="() => ConfirmDelete(table)" disabled="@(table.Status == 1)">
-                                                <span class="material-symbols-outlined text-sm" data-icon="delete">delete</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @if (!FilteredTables.Any())
+                                    {
+                                        <tr>
+                                            <td colspan="5" class="p-8 text-center text-on-surface-variant">@L["Table_No_Tables_Found"]</td>
+                                        </tr>
+                                    }
+                                    @foreach (var table in FilteredTables)
+                                    {
+                                        <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
+                                            <td class="p-3 text-center text-on-surface-variant">#@table.Id</td>
+                                            <td class="p-3 font-bold text-on-background">@table.Name</td>
+                                            <td class="p-3 text-on-surface-variant">@table.Capacity @L["Table_Capacity_Unit"]</td>
+                                            <td class="p-3 text-center">
+                                                @if (table.Status == 0)
+                                                {
+                                                    <span class="px-2 py-0.5 bg-success-green/10 text-success-green rounded text-[11px] font-bold border border-success-green/20">@L["Table_Status_Available"]</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="px-2 py-0.5 bg-error-container/20 text-error rounded text-[11px] font-bold border border-error/20">@L["Table_Status_Occupied"]</span>
+                                                }
+                                            </td>
+                                            <td class="p-3 text-center space-x-1">
+                                                <button type="button" 
+                                                        class="text-secondary hover:bg-secondary-container p-1.5 rounded-full transition-colors inline-block cursor-pointer disabled:opacity-50" 
+                                                        title="@L["Table_Download_QR"]"
+                                                        disabled="@(_downloadingQrTableId == table.Id)"
+                                                        @onclick="() => DownloadQrCodeAsync(table)">
+                                                    @if (_downloadingQrTableId == table.Id)
+                                                    {
+                                                        <span class="animate-spin rounded-full h-3.5 w-3.5 border-2 border-secondary border-t-transparent inline-block"></span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="material-symbols-outlined text-sm" data-icon="qr_code_2">qr_code_2</span>
+                                                    }
+                                                </button>
+                                                <button class="text-primary hover:bg-primary-container p-1.5 rounded-full transition-colors" title="@L["Common_Edit"]" @onclick="() => OpenEditModal(table)">
+                                                    <span class="material-symbols-outlined text-sm" data-icon="edit">edit</span>
+                                                </button>
+                                                <button class="text-error hover:bg-error-container p-1.5 rounded-full transition-colors disabled:opacity-50" title="@L["Common_Delete"]" @onclick="() => ConfirmDelete(table)" disabled="@(table.Status == 1)">
+                                                    <span class="material-symbols-outlined text-sm" data-icon="delete">delete</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             }
@@ -318,6 +331,7 @@
     private List<TableDto> _tables = new();
     private List<AreaDto> _areas = new();
     private List<TableDto> _currentTables = new();
+    private List<TableMapItem> _mapTables => _currentTables.Select(TableMapItem.FromTableDto).ToList();
     private int _currentAreaId;
     
     private bool _isLoading = true;
@@ -393,20 +407,23 @@
     {
         if (!_isLoading && _areas.Any() && _viewMode == "Canvas")
         {
+            var tablesData = _mapTables.Select(t => {
+                var coords = t.GetCoordinates();
+                return new { 
+                    tableId = t.Id, 
+                    positionX = coords.X, 
+                    positionY = coords.Y, 
+                    width = coords.W, 
+                    height = coords.H,
+                    shape = t.Shape,
+                    rotation = t.Rotation
+                };
+            }).ToList();
+
             if (!_isJsInitialized)
             {
                 try 
                 {
-                    var tablesData = _currentTables.Select(t => new { 
-                        tableId = t.Id, 
-                        positionX = t.PositionX, 
-                        positionY = t.PositionY, 
-                        width = t.Width, 
-                        height = t.Height,
-                        shape = t.Shape,
-                        rotation = t.Rotation
-                    }).ToList();
-
                     await JS.InvokeVoidAsync("floorplan.init", _dotNetRef, tablesData);
                     _isJsInitialized = true;
                 }
@@ -419,6 +436,7 @@
             {
                 try
                 {
+                    await JS.InvokeVoidAsync("floorplan.updateTables", tablesData);
                     await JS.InvokeVoidAsync("floorplan.updateScale");
                 }
                 catch { }
@@ -506,6 +524,12 @@
         {
             table.PositionX = x;
             table.PositionY = y;
+        }
+        var mapItem = _mapTables.FirstOrDefault(t => t.Id == tableId);
+        if (mapItem != null)
+        {
+            mapItem.PositionX = x;
+            mapItem.PositionY = y;
         }
         _hasCollision = hasCollision;
         InvokeAsync(StateHasChanged);
@@ -693,9 +717,43 @@
         return "bg-white text-on-surface border-2 border-[#C4C9B3]";
     }
 
-    private string GetQrCodeUrl(int tableId)
+    private int? _downloadingQrTableId;
+    private string? _qrErrorMessage;
+    private string? _qrSuccessMessage;
+
+    private async Task DownloadQrCodeAsync(TableDto table)
     {
-        return Endpoints.GetApiUrl($"api/v1/tables/{tableId}/qr-code");
+        if (_downloadingQrTableId.HasValue) return;
+        _downloadingQrTableId = table.Id;
+        _qrErrorMessage = null;
+        _qrSuccessMessage = null;
+
+        try
+        {
+            var currentBaseUrl = Navigation.BaseUri.TrimEnd('/');
+            var bytes = await ApiClient.GetTableQrCodeBytesAsync(table.Id, currentBaseUrl);
+            if (bytes == null || bytes.Length == 0)
+            {
+                _qrErrorMessage = $"Không thể tải mã QR cho bàn {table.Name}. Vui lòng kiểm tra lại dịch vụ máy chủ.";
+                return;
+            }
+
+            var safeName = string.Concat(table.Name.Split(Path.GetInvalidFileNameChars())).Replace(" ", "_");
+            var fileName = $"Standee_QR_Ban_{safeName}.png";
+            var areaDisplayName = _areas.FirstOrDefault(a => a.Id == table.AreaId)?.Name ?? table.AreaName ?? "";
+            await JS.InvokeVoidAsync("downloadDecoratedQrStandee", fileName, table.Name, areaDisplayName, bytes);
+            _qrSuccessMessage = $"Đã tải thẻ Standee QR cho {table.Name} thành công!";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[QR-DOWNLOAD-ERROR] {ex.Message}");
+            _qrErrorMessage = $"Lỗi khi tải mã QR {table.Name}: {ex.Message}";
+        }
+        finally
+        {
+            _downloadingQrTableId = null;
+            StateHasChanged();
+        }
     }
     
     public async ValueTask DisposeAsync()

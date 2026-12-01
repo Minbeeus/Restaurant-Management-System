@@ -4,6 +4,8 @@ using Restaurant.Application.Interfaces;
 using Restaurant.Domain.Enums;
 using Restaurant.Infrastructure.Persistence;
 
+using Restaurant.Domain.Common;
+
 namespace Restaurant.Infrastructure.Services;
 
 public class ReportService : IReportService
@@ -15,17 +17,7 @@ public class ReportService : IReportService
         _context = context;
     }
 
-    private static TimeZoneInfo GetRestaurantTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
-        }
-        catch
-        {
-            return TimeZoneInfo.Local;
-        }
-    }
+    private static TimeZoneInfo GetRestaurantTimeZone() => TimeZoneHelper.RestaurantTimeZone;
 
     private static (DateTime startUtc, DateTime endUtc) ResolveDateRangeUtc(DateTime? fromDate, DateTime? toDate)
     {
@@ -221,6 +213,8 @@ public class ReportService : IReportService
 
         return new TopSellingReportDto
         {
+            FromDate = TimeZoneInfo.ConvertTimeFromUtc(startUtc, GetRestaurantTimeZone()).Date,
+            ToDate = TimeZoneInfo.ConvertTimeFromUtc(endUtc, GetRestaurantTimeZone()).Date,
             TotalSoldQuantity = items.Sum(x => x.QuantitySold),
             TotalRevenue = items.Sum(x => x.TotalRevenue),
             TopItemName = items.FirstOrDefault()?.ItemName ?? "Chưa có",

@@ -4,6 +4,8 @@ using Restaurant.Application.Interfaces;
 using Restaurant.Domain.Enums;
 using Restaurant.Infrastructure.Persistence;
 
+using Restaurant.Domain.Common;
+
 namespace Restaurant.Infrastructure.Services;
 
 public class DashboardService : IDashboardService
@@ -15,17 +17,7 @@ public class DashboardService : IDashboardService
         _context = context;
     }
 
-    private static TimeZoneInfo GetRestaurantTimeZone()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time");
-        }
-        catch
-        {
-            return TimeZoneInfo.Local;
-        }
-    }
+    private static TimeZoneInfo GetRestaurantTimeZone() => TimeZoneHelper.RestaurantTimeZone;
 
     private static (DateTime startUtc, DateTime endUtc, DateTime prevStartUtc, DateTime prevEndUtc) GetUtcDateRanges(DateTime? date)
     {

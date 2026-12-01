@@ -358,7 +358,8 @@ public class QrOrderService : IQrOrderService
             if (!string.IsNullOrWhiteSpace(request.CustomerPhone))
             {
                 var cleanPhone = request.CustomerPhone.Trim();
-                customer = await _context.Customers.FirstOrDefaultAsync(c => c.PhoneNumber == cleanPhone && !c.IsDeleted);
+                customer = await _context.Customers.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(c => c.PhoneNumber == cleanPhone);
                 if (customer == null)
                 {
                     var defaultTier = await _context.CustomerTiers.FirstOrDefaultAsync() 
@@ -374,6 +375,10 @@ public class QrOrderService : IQrOrderService
                     };
                     _context.Customers.Add(customer);
                     await _context.SaveChangesAsync();
+                }
+                else if (customer.IsDeleted)
+                {
+                    customer = null;
                 }
                 else if (!string.IsNullOrWhiteSpace(request.CustomerName) && (string.IsNullOrWhiteSpace(customer.FullName) || customer.FullName == "Khách QR"))
                 {
@@ -466,7 +471,7 @@ public class QrOrderService : IQrOrderService
             }
 
             targetOrder.SubTotal += addedAmount;
-            targetOrder.TotalAmount += addedAmount;
+            targetOrder.TotalAmount = Math.Max(0, targetOrder.SubTotal - targetOrder.DiscountAmount);
 
             if (table.Status == (int)TableStatus.Available)
             {
@@ -522,7 +527,7 @@ public class QrOrderService : IQrOrderService
             .Include(o => o.OrderItems)
                 .ThenInclude(oi => oi.OrderItemModifiers)
             .OrderByDescending(o => o.CreatedAt)
-            .FirstOrDefaultAsync(o => o.TableId == tableId && o.Status != (int)OrderStatus.Cancelled);
+            .FirstOrDefaultAsync(o => o.TableId == tableId && o.Status != (int)OrderStatus.Cancelled && o.PaymentStatus != (int)PaymentStatus.Paid);
 
         if (activeOrder == null) return null;
 

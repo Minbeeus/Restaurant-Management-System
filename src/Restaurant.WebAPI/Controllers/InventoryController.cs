@@ -21,7 +21,6 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("materials")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetAllMaterials()
     {
         var materials = await _inventoryService.GetAllMaterialsAsync();
@@ -158,7 +157,6 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("recipes/menu-item/{menuItemId}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetMenuItemRecipe(int menuItemId)
     {
         var recipe = await _inventoryService.GetMenuItemRecipeAsync(menuItemId);
@@ -174,7 +172,6 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("recipes/modifier-option/{modifierOptionId}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetModifierOptionRecipe(int modifierOptionId)
     {
         var recipe = await _inventoryService.GetModifierOptionRecipeAsync(modifierOptionId);
@@ -247,7 +244,6 @@ public class InventoryController : ControllerBase
 
     // Goods Receipts API
     [HttpGet("goods-receipts")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetAllGoodsReceipts()
     {
         var result = await _inventoryService.GetAllGoodsReceiptsAsync();
@@ -261,7 +257,6 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("goods-receipts/{id}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetGoodsReceipt(int id)
     {
         var result = await _inventoryService.GetGoodsReceiptByIdAsync(id);
@@ -277,7 +272,6 @@ public class InventoryController : ControllerBase
 
     // Stocktakes API
     [HttpGet("stocktakes")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetAllStocktakes()
     {
         var result = await _inventoryService.GetAllStocktakesAsync();
@@ -291,7 +285,6 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("stocktakes/{id}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetStocktake(int id)
     {
         var result = await _inventoryService.GetStocktakeByIdAsync(id);
@@ -308,7 +301,11 @@ public class InventoryController : ControllerBase
     [HttpPost("stocktakes/blind")]
     public async Task<IActionResult> CreateBlindStocktake([FromBody] CreateBlindStocktakeRequest request)
     {
-        var userId = _currentUserService.UserId ?? 1;
+        if (!_currentUserService.UserId.HasValue)
+        {
+            return Unauthorized(new { success = false, message = "Chưa xác thực danh tính người dùng." });
+        }
+        var userId = _currentUserService.UserId.Value;
         var result = await _inventoryService.CreateBlindStocktakeAsync(userId, request);
         return Ok(new
         {
@@ -322,7 +319,11 @@ public class InventoryController : ControllerBase
     [HttpPost("stocktakes/{id}/reconcile")]
     public async Task<IActionResult> ReconcileStocktake(int id, [FromBody] ReconcileStocktakeRequest request)
     {
-        var userId = _currentUserService.UserId ?? 1;
+        if (!_currentUserService.UserId.HasValue)
+        {
+            return Unauthorized(new { success = false, message = "Chưa xác thực danh tính người dùng." });
+        }
+        var userId = _currentUserService.UserId.Value;
         request.StocktakeId = id;
         var success = await _inventoryService.ReconcileStocktakeAsync(userId, request);
         if (!success) return NotFound(new { success = false, message = "Không tìm thấy phiếu kiểm kê." });
@@ -336,7 +337,6 @@ public class InventoryController : ControllerBase
     }
 
     [HttpGet("suppliers/{id}/materials")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetSupplierMaterials(int id)
     {
         var result = await _inventoryService.GetMaterialsBySupplierIdAsync(id);
@@ -350,7 +350,6 @@ public class InventoryController : ControllerBase
 
     // Inventory Loss Report API
     [HttpGet("reports/loss")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetLossReport([FromQuery] DateTime? fromDate, [FromQuery] DateTime? toDate)
     {
         var result = await _inventoryService.GetInventoryLossSummaryAsync(fromDate, toDate);
@@ -365,7 +364,6 @@ public class InventoryController : ControllerBase
 
     // Suppliers API Endpoints
     [HttpGet("suppliers")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetAllSuppliers([FromQuery] bool includeInactive = false)
     {
         var result = await _inventoryService.GetAllSuppliersAsync(includeInactive);

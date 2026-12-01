@@ -30,7 +30,7 @@
         <button class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 shrink-0 @(ShowImages ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300" : "bg-surface-high border-outline-variant text-on-surface-variant")"
                 @onclick="() => HandleImageToggle(!ShowImages)">
             <span class="material-symbols-outlined text-sm">@(ShowImages ? "image" : "hide_image")</span>
-            <span>@(ShowImages ? "[✓ IMG: ON]" : "[IMG: OFF]")</span>
+            <span>@(ShowImages ? "Ảnh: Bật" : "Ảnh: Tắt")</span>
         </button>
     </div>
 </div>

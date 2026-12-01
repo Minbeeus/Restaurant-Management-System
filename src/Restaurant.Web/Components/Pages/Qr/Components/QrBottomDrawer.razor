@@ -27,7 +27,7 @@
             </div>
 
             <!-- Body / Modifiers -->
-            <div class="flex-1 overflow-y-auto px-5 space-y-5 custom-scrollbar">
+            <div class="flex-1 overflow-y-auto px-5 space-y-4 custom-scrollbar">
                 @if (Item != null)
                 {
                     <!-- Item preview -->
@@ -85,28 +85,62 @@
                         <div class="text-xs text-on-surface-variant text-center py-2">Không có tuỳ chọn thêm.</div>
                     }
 
+                    <!-- Form ghi chú: Chỉ hiển thị khi bấm icon bút hoặc khi đã có nội dung ghi chú -->
+                    @if (_isNoteExpanded || !string.IsNullOrWhiteSpace(ItemNote))
+                    {
+                        <div class="bg-surface-low p-3.5 rounded-2xl border border-outline-variant space-y-2 mt-2 transition-all">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                                    <span class="material-symbols-outlined text-[16px] text-primary">edit_note</span>
+                                    <span>Ghi chú cho bếp</span>
+                                </label>
+                                <button type="button" class="text-[11px] text-on-surface-variant hover:text-primary font-medium"
+                                        @onclick="() => _isNoteExpanded = false">
+                                    Thu gọn
+                                </button>
+                            </div>
+                            <input type="text"
+                                   placeholder="Ví dụ: Ít cay, không hành, nướng giòn..."
+                                   class="w-full bg-surface border border-outline-variant rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-primary text-on-surface"
+                                   @bind="ItemNote" />
+                        </div>
+                    }
+
                     <div class="h-2"></div>
                 }
             </div>
 
             <!-- Footer / Add to Cart -->
             <div class="px-5 pt-3 pb-6 border-t border-outline-variant bg-surface-low shrink-0">
-                <div class="flex items-center gap-3">
-                    <!-- Quantity -->
-                    <div class="flex items-center border border-outline-variant rounded-2xl bg-surface overflow-hidden">
-                        <button class="w-10 h-10 flex items-center justify-center text-primary" @onclick="DecreaseQuantity">
-                            <span class="material-symbols-outlined text-[20px]">remove</span>
+                <div class="flex items-center gap-2.5">
+                    <!-- Quantity Picker ([-] [Qty] [+]) -->
+                    <div class="flex items-center border border-outline-variant rounded-2xl bg-surface overflow-hidden shadow-2xs">
+                        <button class="w-10 h-10 flex items-center justify-center text-primary hover:bg-surface-low active:scale-90 transition-transform" @onclick="DecreaseQuantity">
+                            <span class="material-symbols-outlined text-[18px]">remove</span>
                         </button>
-                        <span class="w-9 text-center font-bold text-sm select-none">@Quantity</span>
-                        <button class="w-10 h-10 flex items-center justify-center text-primary" @onclick="IncreaseQuantity">
-                            <span class="material-symbols-outlined text-[20px]">add</span>
+                        <span class="w-8 text-center font-bold text-sm select-none font-mono tabular-nums">@Quantity</span>
+                        <button class="w-10 h-10 flex items-center justify-center text-primary hover:bg-surface-low active:scale-90 transition-transform" @onclick="IncreaseQuantity">
+                            <span class="material-symbols-outlined text-[18px]">add</span>
                         </button>
                     </div>
+
+                    <!-- Note Icon Button: Bấm để mở form ghi chú -->
+                    <button type="button"
+                            class="w-10 h-10 rounded-2xl border flex items-center justify-center transition-all shadow-2xs relative @(!string.IsNullOrWhiteSpace(ItemNote) ? "border-primary bg-primary/10 text-primary" : "border-outline-variant bg-surface text-on-surface-variant hover:text-primary hover:border-primary/50")"
+                            title="Thêm ghi chú món"
+                            @onclick="ToggleNote">
+                        <span class="material-symbols-outlined text-[20px]">edit_note</span>
+                        @if (!string.IsNullOrWhiteSpace(ItemNote))
+                        {
+                            <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+                        }
+                    </button>
+
                     <!-- Add button -->
                     <button class="flex-1 bg-primary text-on-primary py-3 rounded-2xl font-bold shadow-md active:scale-95 transition-transform flex items-center justify-center gap-2"
                             @onclick="ConfirmAddToCart">
                         <span class="material-symbols-outlined text-[20px]">add_shopping_cart</span>
-                        <span>Thêm vào giỏ — @TotalPrice.ToString("N0")đ</span>
+                        <span class="truncate">Thêm — @TotalPrice.ToString("N0")đ</span>
                     </button>
                 </div>
             </div>
@@ -130,6 +164,8 @@
 
     private int Quantity { get; set; } = 1;
     private HashSet<int> SelectedModifierIds { get; set; } = new();
+    private string ItemNote { get; set; } = string.Empty;
+    private bool _isNoteExpanded { get; set; } = false;
 
     protected override void OnParametersSet()
     {
@@ -137,19 +173,26 @@
         {
             Quantity = 1;
             SelectedModifierIds.Clear();
+            ItemNote = string.Empty;
+            _isNoteExpanded = false;
 
-            // Auto-select single-option required groups
+            // Auto-select single-option REQUIRED groups ONLY
             if (ModifierGroups != null)
             {
                 foreach (var group in ModifierGroups)
                 {
-                    if (group.MaxSelections == 1 && group.ModifierOptions.Any())
+                    if (group.MinSelections > 0 && group.MaxSelections == 1 && group.ModifierOptions.Any())
                     {
                         SelectedModifierIds.Add(group.ModifierOptions.First().Id);
                     }
                 }
             }
         }
+    }
+
+    private void ToggleNote()
+    {
+        _isNoteExpanded = !_isNoteExpanded;
     }
 
     private decimal ModifiersExtraPrice
@@ -201,6 +244,7 @@
             Name = Item.DisplayName,
             Quantity = Quantity,
             Price = Item.Price + ModifiersExtraPrice,
+            Note = string.IsNullOrWhiteSpace(ItemNote) ? null : ItemNote.Trim(),
             SelectedModifiers = SelectedModifierIds.ToList()
         };
         await OnAddToCart.InvokeAsync(cartItem);

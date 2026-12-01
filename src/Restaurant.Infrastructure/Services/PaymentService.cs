@@ -5,6 +5,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
 using Restaurant.Application.Resources;
@@ -24,6 +25,7 @@ public class PaymentService : IPaymentService
     private readonly IConfiguration _configuration;
     private readonly IStringLocalizer<SharedResources> _localizer;
     private readonly IAuditService _auditService;
+    private readonly ILogger<PaymentService> _logger;
 
     public PaymentService(
         ApplicationDbContext context,
@@ -33,7 +35,8 @@ public class PaymentService : IPaymentService
         IMediator mediator,
         IConfiguration configuration,
         IStringLocalizer<SharedResources> localizer,
-        IAuditService auditService)
+        IAuditService auditService,
+        ILogger<PaymentService>? logger = null)
     {
         _context = context;
         _qrCodeService = qrCodeService;
@@ -43,6 +46,7 @@ public class PaymentService : IPaymentService
         _configuration = configuration;
         _localizer = localizer;
         _auditService = auditService;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<PaymentService>.Instance;
     }
 
     public async Task<VietQrResponse> GenerateVietQrAsync(GenerateVietQrRequest request)
@@ -57,26 +61,23 @@ public class PaymentService : IPaymentService
         }
 
         var sepayContent = $"POS{order.Id}";
-        var bankAccount = !string.IsNullOrWhiteSpace(request.BankAccountNo) && request.BankAccountNo != "11102042003"
-            ? request.BankAccountNo
-            : (_configuration["SePay:AccountNumber"] ?? "11102042003");
-        var bankName = !string.IsNullOrWhiteSpace(request.BankName) && request.BankName != "TPBank"
-            ? request.BankName
-            : (_configuration["SePay:Bank"] ?? "TPBank");
-        var accountHolder = !string.IsNullOrWhiteSpace(request.AccountHolder) && request.AccountHolder != "VAN CONG MINH"
-            ? request.AccountHolder
-            : (_configuration["SePay:AccountHolder"] ?? "VAN CONG MINH");
+        var settingsStore = new SystemSettingsStore(_context, _configuration);
+        var settings = await settingsStore.ReadAsync();
+        var account = settings.VietQrAccount ?? settingsStore.GetDeploymentVietQrAccount();
+        var bankAccount = account.AccountNumber;
+        var bankName = account.Bank;
+        var accountHolder = account.AccountHolder;
 
         var amountStr = order.TotalAmount.ToString("0");
         var encodedHolder = Uri.EscapeDataString(accountHolder);
+        var encodedBank = Uri.EscapeDataString(bankName);
+        var encodedAccount = Uri.EscapeDataString(bankAccount);
 
         // VietQR & SePay QR URLs:
         // 1. Official SePay QR image URL
-        var sepayQrUrl = $"https://qr.sepay.vn/img?acc={bankAccount}&bank={bankName}&amount={amountStr}&des={sepayContent}&template=compact";
-        // 2. Dynamic VietQR with amount and memo (VietQR official standard image)
-        var vietQrDynamicUrl = $"https://img.vietqr.io/image/{bankName}-{bankAccount}-compact2.png?amount={amountStr}&addInfo={sepayContent}&accountName={encodedHolder}";
+        var sepayQrUrl = $"https://qr.sepay.vn/img?acc={encodedAccount}&bank={encodedBank}&amount={amountStr}&des={sepayContent}&template=compact";
         // 3. Pure static account VietQR (without amount/memo - static counter account QR)
-        var vietQrStaticUrl = $"https://img.vietqr.io/image/{bankName}-{bankAccount}-compact2.png?accountName={encodedHolder}";
+        var vietQrStaticUrl = $"https://img.vietqr.io/image/{encodedBank}-{encodedAccount}-compact2.png?accountName={encodedHolder}";
 
         var qrBytes = _qrCodeService.GenerateQrCodeImage(sepayQrUrl);
         var base64Qr = $"data:image/png;base64,{Convert.ToBase64String(qrBytes)}";
@@ -257,7 +258,10 @@ public class PaymentService : IPaymentService
                 {
                     await _loyaltyService.AccumulatePointsAsync(order.CustomerId.Value, order.Id, order.SubTotal);
                 }
-                catch { }
+                catch (Exception exLoyalty)
+                {
+                    _logger.LogWarning(exLoyalty, "Failed to accumulate loyalty points for order {OrderId}", order.Id);
+                }
             }
 
             await dbTransaction.CommitAsync();
@@ -271,7 +275,10 @@ public class PaymentService : IPaymentService
                     await _notificationService.NotifyTableStatusSyncAsync(order.TableId.Value, Enum.GetName(typeof(TableStatus), (int)TableStatus.Paid) ?? "Paid");
                 }
             }
-            catch { }
+            catch (Exception exNotify)
+            {
+                _logger.LogWarning(exNotify, "Failed to broadcast payment notification for order {OrderId}", order.Id);
+            }
 
             return true;
         }
@@ -284,8 +291,11 @@ public class PaymentService : IPaymentService
             {
                 await _context.SaveChangesAsync();
             }
-            catch { }
-            Console.WriteLine($"Lỗi xử lý SePay webhook cho đơn {order?.OrderCode}: {ex.Message}");
+            catch (Exception exSave)
+            {
+                _logger.LogError(exSave, "Failed to save existingLog error log");
+            }
+            _logger.LogError(ex, "Lỗi xử lý SePay webhook cho đơn {OrderCode}: {Message}", order?.OrderCode, ex.Message);
             return false;
         }
     }
@@ -346,9 +356,17 @@ public class PaymentService : IPaymentService
                 throw new InvalidOperationException("Không thể thanh toán đơn hàng đã bị hủy.");
             }
 
-            if (request.CustomerId.HasValue)
+            if (request.CustomerId is int requestedCustomerId && requestedCustomerId != order.CustomerId)
             {
-                order.CustomerId = request.CustomerId.Value;
+                var selectedCustomer = await _context.Customers.FirstOrDefaultAsync(c => c.Id == requestedCustomerId);
+                if (selectedCustomer is null)
+                {
+                    throw new InvalidOperationException(_localizer["Customer_Not_Active"]);
+                }
+
+                order.CustomerId = selectedCustomer.Id;
+                order.CustomerName = selectedCustomer.FullName;
+                order.CustomerPhone = selectedCustomer.PhoneNumber;
             }
 
             // Apply member tier discount (món lẻ, không áp dụng cho combo)
@@ -453,11 +471,6 @@ public class PaymentService : IPaymentService
             if (order.Table != null)
             {
                 order.Table.Status = (int)TableStatus.Paid;
-            }
-
-            if (request.CustomerId.HasValue)
-            {
-                order.CustomerId = request.CustomerId.Value;
             }
 
             await _context.SaveChangesAsync();

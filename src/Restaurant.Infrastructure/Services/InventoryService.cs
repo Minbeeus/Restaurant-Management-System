@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
 using Restaurant.Application.Resources;
@@ -15,15 +16,18 @@ public class InventoryService : IInventoryService
     private readonly ApplicationDbContext _context;
     private readonly IRestaurantNotificationService _notificationService;
     private readonly IStringLocalizer<SharedResources> _localizer;
+    private readonly ILogger<InventoryService>? _logger;
 
     public InventoryService(
         ApplicationDbContext context,
         IRestaurantNotificationService? notificationService = null,
-        IStringLocalizer<SharedResources>? localizer = null)
+        IStringLocalizer<SharedResources>? localizer = null,
+        ILogger<InventoryService>? logger = null)
     {
         _context = context;
         _notificationService = notificationService!;
         _localizer = localizer!;
+        _logger = logger;
     }
 
     public async Task<List<MaterialDto>> GetAllMaterialsAsync()
@@ -876,8 +880,9 @@ public class InventoryService : IInventoryService
 
     public async Task<InventoryLossSummaryDto> GetInventoryLossSummaryAsync(DateTime? fromDate, DateTime? toDate)
     {
-        var start = fromDate ?? DateTime.UtcNow.AddDays(-30);
-        var end = toDate ?? DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        var start = fromDate ?? now.AddDays(-30);
+        var end = toDate ?? now;
 
         // Auto-seed baseline stocktake loss if no stocktake exists yet
         if (!await _context.Stocktakes.AnyAsync())
@@ -928,6 +933,8 @@ public class InventoryService : IInventoryService
 
         return new InventoryLossSummaryDto
         {
+            FromDate = start.Date,
+            ToDate = end.Date,
             TotalVarianceAmount = totalVarianceLoss,
             TotalWasteAmount = totalWaste,
             DiscrepancyCount = items.Count,
@@ -1022,7 +1029,7 @@ public class InventoryService : IInventoryService
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error seeding initial stocktake loss: {ex.Message}");
+            _logger?.LogError(ex, "Error seeding initial stocktake loss: {Message}", ex.Message);
         }
     }
 

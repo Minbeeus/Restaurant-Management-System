@@ -168,6 +168,8 @@ public class BillItemDto
     public bool IsComboChild => ParentItemId.HasValue;
     public List<string> Modifiers { get; set; } = new();
     public string? Note { get; set; }
+    public int KitchenStatus { get; set; }
+    public string KitchenStatusName { get; set; } = "Chờ bếp";
 }
 
 public class SaveReconciliationRequest

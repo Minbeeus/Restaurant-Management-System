@@ -324,9 +324,9 @@
     private decimal _taxAmount = 0;
 
     private string _qrUrl = string.Empty;
-    private string _bankAccountNo = "11102042003";
-    private string _bankName = "TPBank";
-    private string _accountHolder = "VAN CONG MINH";
+    private string _bankAccountNo = string.Empty;
+    private string _bankName = string.Empty;
+    private string _accountHolder = string.Empty;
     private string _sepayContent = string.Empty;
 
     private TakeawayOrderDto? _displayOrder;
@@ -457,7 +457,7 @@
                 _subTotal = _displayOrder.SubTotal;
                 _discountAmount = _displayOrder.DiscountAmount;
                 _finalAmount = _displayOrder.TotalAmount;
-                _taxAmount = Math.Round(_finalAmount - (_finalAmount / 1.08m), 0);
+                _taxAmount = Math.Round(_finalAmount - (_finalAmount / Restaurant.Domain.Common.SystemConstants.FinancialDefaults.DefaultVatMultiplier), 0);
             }
 
             // 2. Check if Order is ALREADY Paid
@@ -469,12 +469,7 @@
             }
 
             // 3. Fetch VietQR dynamic payload
-            var qrReq = new GenerateVietQrRequest
-            {
-                OrderId = OrderId,
-                BankName = "",
-                BankAccountNo = ""
-            };
+            var qrReq = new GenerateVietQrRequest { OrderId = OrderId };
 
             var qrResp = await Http.PostAsJsonAsync("api/v1/payments/vietqr", qrReq);
             if (qrResp.IsSuccessStatusCode)

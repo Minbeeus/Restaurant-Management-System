@@ -141,13 +141,38 @@
     {
         await LoadOrderStatusAsync();
 
+        int? parsedTableId = int.TryParse(TableId, out var tid) && tid > 0 ? tid : null;
+        var hubUrl = Endpoints.GetHubUrl();
+        if (parsedTableId.HasValue)
+        {
+            hubUrl += (hubUrl.Contains('?') ? "&" : "?") + $"tableId={parsedTableId.Value}";
+        }
+
         // SignalR Connection
         _hubConnection = new HubConnectionBuilder()
-            .WithUrl(Endpoints.GetHubUrl())
+            .WithUrl(hubUrl)
             .WithAutomaticReconnect()
             .Build();
 
+        _hubConnection.On<int, int, int, int, string>("ReceiveOrderItemStatusChanged", (tblId, ordId, itemId, status, statusName) =>
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadOrderStatusAsync();
+                StateHasChanged();
+            });
+        });
+
         _hubConnection.On<int, int>("KitchenItemStatusChanged", (orderItemId, status) =>
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadOrderStatusAsync();
+                StateHasChanged();
+            });
+        });
+
+        _hubConnection.On<int>("OrderPaid", (orderId) =>
         {
             _ = InvokeAsync(async () =>
             {
@@ -165,13 +190,26 @@
             });
         });
 
+        _hubConnection.On<int, string, decimal, string>("ReceivePaymentCompleted", (orderId, code, amount, method) =>
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await LoadOrderStatusAsync();
+                StateHasChanged();
+            });
+        });
+
         try
         {
             await _hubConnection.StartAsync();
+            if (parsedTableId.HasValue)
+            {
+                await _hubConnection.InvokeAsync("JoinTableGroup", parsedTableId.Value);
+            }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"SignalR Error: {ex.Message}");
+            Console.WriteLine($"SignalR Error in QrOrderStatus: {ex.Message}");
         }
     }
 

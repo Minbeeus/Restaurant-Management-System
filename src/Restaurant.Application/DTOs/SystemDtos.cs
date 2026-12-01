@@ -58,6 +58,9 @@ public class AuditLogDto
 
 public class SystemSettingsDto
 {
+    public VietQrAccountSettingsDto? VietQrAccount { get; set; }
+    public VietQrAccountSettingsDto? DeploymentVietQrAccount { get; set; }
+    public bool CompactReceipt { get; set; }
     public string RestaurantName { get; set; } = "Pizza Conner";
     public string Address { get; set; } = "123 Đường Pasteur, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh";
     public string Phone { get; set; } = "028 3822 9999";
@@ -69,4 +72,11 @@ public class SystemSettingsDto
     public string ReceiptFooter { get; set; } = "Cảm ơn Quý khách và hẹn gặp lại!";
     public bool EnableAutoSendKitchen { get; set; } = true;
     public bool EnableTableTimer { get; set; } = true;
+}
+
+public class VietQrAccountSettingsDto
+{
+    public string Bank { get; set; } = string.Empty;
+    public string AccountNumber { get; set; } = string.Empty;
+    public string AccountHolder { get; set; } = string.Empty;
 }

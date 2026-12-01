@@ -1,8 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Restaurant.Application.DTOs;
 using Restaurant.Domain.Entities;
 using Restaurant.Domain.Enums;
+using Restaurant.Infrastructure.Services;
 using Xunit;
 using StocktakeItemRequest = Restaurant.Application.DTOs.BlindStocktakeItemRequest;
 
@@ -226,18 +229,26 @@ public class Tier1_FeatureCoverageTests
             }
         });
 
+        ctx.ConfigurationMock.Setup(c => c["SePay:AccountNumber"]).Returns("0987654321");
+        var oldQr = await ctx.PaymentService.GenerateVietQrAsync(new GenerateVietQrRequest { OrderId = orderRes.OrderId });
+        var store = new SystemSettingsStore(ctx.Db, ctx.ConfigurationMock.Object);
+        await store.SaveAsync(new SystemSettingsDto
+        {
+            VietQrAccount = new() { Bank = "VCB", AccountNumber = "000123456", AccountHolder = "CHỦ MỚI" }
+        });
+
         var payload = new SepayWebhookPayload
         {
             id = 88001,
             gateway = "MBBank",
-            accountNumber = "0987654321",
+            accountNumber = oldQr.BankAccountNo,
             transferAmount = 150000m,
-            content = $"POS{orderRes.OrderId}",
+            content = oldQr.SepayContent,
             referenceCode = "REF-SEPAY-88001"
         };
 
         // First execution -> succeeds and marks order as Paid
-        var processed1 = await ctx.PaymentService.ProcessSepayWebhookAsync(payload, null);
+        var processed1 = await ctx.PaymentService.ProcessSepayWebhookAsync(payload, "Apikey SePaySecretApiKey123!");
         Assert.True(processed1);
 
         var order = await ctx.Db.Orders.FindAsync(orderRes.OrderId);
@@ -245,7 +256,7 @@ public class Tier1_FeatureCoverageTests
         Assert.Equal((int)PaymentStatus.Paid, order.PaymentStatus);
 
         // Second execution (duplicate webhook) -> idempotent 200 OK without double crediting
-        var processed2 = await ctx.PaymentService.ProcessSepayWebhookAsync(payload, null);
+        var processed2 = await ctx.PaymentService.ProcessSepayWebhookAsync(payload, "Apikey SePaySecretApiKey123!");
         Assert.True(processed2);
 
         var paymentCount = await ctx.Db.Payments.CountAsync(p => p.OrderId == orderRes.OrderId);
@@ -378,11 +389,14 @@ public class Tier1_FeatureCoverageTests
     }
 
     [Fact]
-    public void F17_R3_05_SystemControllerDbPersistence_RoundtripSettings()
+    public async Task F17_R3_05_SystemControllerDbPersistence_RoundtripSettings()
     {
         using var ctx = new E2ETestContext();
 
-        var controller = new Restaurant.WebAPI.Controllers.SystemController(ctx.Db);
+        var controller = new Restaurant.WebAPI.Controllers.SystemController(ctx.Db, ctx.ConfigurationMock.Object)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
         var settingsDto = new SystemSettingsDto
         {
             RestaurantName = "Pizza Bella Roma",
@@ -391,11 +405,13 @@ public class Tier1_FeatureCoverageTests
             CurrencySymbol = "đ"
         };
 
-        var saveResult = controller.SaveSettings(settingsDto);
-        var getResult = controller.GetSettings();
+        var saveResult = await controller.SaveSettings(settingsDto);
+        var getResult = await controller.GetSettings();
 
-        Assert.NotNull(saveResult);
-        Assert.NotNull(getResult);
+        Assert.IsType<OkObjectResult>(saveResult);
+        Assert.IsType<OkObjectResult>(getResult);
+        var settings = await new SystemSettingsStore(ctx.Db, ctx.ConfigurationMock.Object).ReadAsync();
+        Assert.Equal(settingsDto.RestaurantName, settings.RestaurantName);
     }
 
     // =========================================================================

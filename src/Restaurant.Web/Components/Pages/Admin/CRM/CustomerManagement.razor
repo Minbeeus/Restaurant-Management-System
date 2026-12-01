@@ -3,6 +3,8 @@
 @layout Restaurant.Web.Components.Layout.AdminLayout
 @using Restaurant.Application.DTOs
 @using Restaurant.Web.Services
+@using Restaurant.Domain.Common
+@using Restaurant.Domain.Enums
 @inject AdminApiClient ApiClient
 
 <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
@@ -11,6 +13,83 @@
         <p class="text-on-surface-variant text-sm mt-1">@L["Customer_Sub"]</p>
     </div>
 </div>
+
+<div class="flex items-end gap-2 mb-4">
+    <AppInput InputId="customer-search" Type="search" Icon="search" Class="w-full md:max-w-sm"
+              Label="@L["Common_Search"].Value" Placeholder="@L["Customer_Search_Placeholder"].Value"
+              @bind-Value="_searchTerm" />
+    @if (!string.IsNullOrWhiteSpace(_searchTerm))
+    {
+        <AppButton Variant="Outline" OnClick="@(() => _searchTerm = string.Empty)">@L["Customer_Clear_Search"]</AppButton>
+    }
+</div>
+
+<AppModal IsOpen="@(_customerToChangeStatus is not null)" IsOpenChanged="CloseStatusDialog"
+          Title="@L[StatusActionKey].Value">
+    <ChildContent>
+        @L[StatusActionKey + "_Confirm", _customerToChangeStatus?.FullName ?? string.Empty,
+            _customerToChangeStatus?.PhoneNumber ?? string.Empty]
+        @if (_statusChangeFailed)
+        {
+            <p role="alert">@L[StatusActionKey + "_Error"]</p>
+        }
+    </ChildContent>
+    <FooterButtons>
+        <AppButton Variant="Secondary" Disabled="_isChangingStatus" OnClick="@(() => CloseStatusDialog(false))">
+            @L["Common_Cancel"]
+        </AppButton>
+        <AppButton Variant="Danger" IsLoading="_isChangingStatus" OnClick="ChangeStatusAsync">
+            @L[StatusActionKey]
+        </AppButton>
+    </FooterButtons>
+</AppModal>
+
+@if (_customerToAdjust is not null)
+{
+    <CustomerPointsAdjustmentModal Customer="_customerToAdjust" OnAdjusted="ApplyAdjustment"
+                                   OnClose="@(() => _customerToAdjust = null)" OnReload="ReloadAfterConflictAsync" />
+}
+
+<AppModal IsOpen="@(_historyCustomer is not null)" IsOpenChanged="CloseHistory"
+          Title="@L["Customer_Points_History"].Value" Subtitle="@_historyCustomer?.FullName" MaxWidthClass="max-w-2xl">
+    <ChildContent>
+        @if (_historyError)
+        {
+            <p role="alert">@L["Customer_History_Error"]</p>
+        }
+        else if (_history is null)
+        {
+            <span class="material-symbols-outlined animate-spin">progress_activity</span>
+        }
+        else if (_history.Count == 0)
+        {
+            <p>@L["Customer_History_Empty"]</p>
+        }
+        else
+        {
+            <ul class="divide-y divide-outline-variant/30">
+                @foreach (var entry in _history)
+                {
+                    <li class="py-3">
+                        <div class="flex flex-wrap justify-between gap-2 font-bold">
+                            <span>@L[HistoryTypeKey(entry.Type)] · @entry.Points.ToString("+0;-0;0") pt</span>
+                            <time>@TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(entry.CreatedAt, DateTimeKind.Utc), TimeZoneHelper.RestaurantTimeZone).ToString("dd/MM/yyyy HH:mm")</time>
+                        </div>
+                        <p class="whitespace-pre-wrap break-words">@entry.Description</p>
+                        @if (entry.PerformedByUserId is int actor)
+                        {
+                            <p>@L["Customer_History_Actor", actor]</p>
+                        }
+                        @if (entry.OrderId is int orderId)
+                        {
+                            <p>@L["Customer_History_Order", orderId]</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </ChildContent>
+</AppModal>
 
 @if (!string.IsNullOrEmpty(_errorMessage))
 {
@@ -28,52 +107,200 @@
 }
 else
 {
+    var matchingCustomers = FilterCustomers();
     <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/30 overflow-hidden">
-        <table class="w-full text-left border-collapse">
-            <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold text-xs uppercase">
-                <tr>
-                    <th class="p-4 w-16 text-center">@L["Area_Header_ID"]</th>
-                    <th class="p-4">@L["Customer_Col_Name"]</th>
-                    <th class="p-4">@L["Customer_Col_Phone"]</th>
-                    <th class="p-4 text-center">@L["Customer_Col_Tier"]</th>
-                    <th class="p-4 text-right">@L["Customer_Col_TotalPoints"]</th>
-                    <th class="p-4 text-right">@L["Customer_Col_AvailablePoints"]</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var cust in _customers)
-                {
-                    <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
-                        <td class="p-4 text-center text-on-surface-variant">#@cust.Id</td>
-                        <td class="p-4 font-bold text-on-background">@cust.FullName</td>
-                        <td class="p-4 font-mono text-sm text-primary">@cust.PhoneNumber</td>
-                        <td class="p-4 text-center">
-                            @if (cust.TierName.Contains("Kim Cương") || cust.TierName.Contains("Diamond"))
-                            {
-                                <span class="px-3 py-1 bg-secondary-container text-secondary rounded-full text-xs font-bold border border-secondary/30">💎 @cust.TierName</span>
-                            }
-                            else if (cust.TierName.Contains("Vàng") || cust.TierName.Contains("Gold"))
-                            {
-                                <span class="px-3 py-1 bg-amber-500/10 text-amber-600 rounded-full text-xs font-bold border border-amber-500/30">🥇 @cust.TierName</span>
-                            }
-                            else
-                            {
-                                <span class="px-3 py-1 bg-surface-variant text-on-surface-variant rounded-full text-xs font-bold">🥈 @cust.TierName</span>
-                            }
-                        </td>
-                        <td class="p-4 text-right font-mono tabular-nums font-bold text-base text-on-surface">@cust.TotalPoints.ToString("N0") pt</td>
-                        <td class="p-4 text-right font-mono tabular-nums font-bold text-base text-primary">@cust.AvailablePoints.ToString("N0") pt</td>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold text-xs uppercase">
+                    <tr>
+                        <th class="p-4 w-16 text-center whitespace-nowrap">@L["Area_Header_ID"]</th>
+                        <th class="p-4 whitespace-nowrap">@L["Customer_Col_Name"]</th>
+                        <th class="p-4 whitespace-nowrap">@L["Customer_Col_Phone"]</th>
+                        <th class="p-4 text-center whitespace-nowrap">@L["Customer_Col_Tier"]</th>
+                        <th class="p-4 text-right whitespace-nowrap">@L["Customer_Col_TotalPoints"]</th>
+                        <th class="p-4 text-right whitespace-nowrap">@L["Customer_Col_AvailablePoints"]</th>
+                        <th class="p-4 whitespace-nowrap">@L["Customer_Status"]</th>
+                        <th class="p-4 text-right whitespace-nowrap">@L["Customer_Actions"]</th>
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @if (matchingCustomers.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="8" class="p-12 text-center text-on-surface-variant">
+                                <div class="flex flex-col items-center justify-center gap-2">
+                                    <span class="material-symbols-outlined text-4xl opacity-40">person_off</span>
+                                    <span class="text-sm font-semibold">@L[_customers.Count == 0
+                                        ? "Customer_List_Empty"
+                                        : "Customer_Search_Empty"]</span>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var cust in matchingCustomers)
+                    {
+                        <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
+                            <td class="p-4 text-center text-on-surface-variant">#@cust.Id</td>
+                            <td class="p-4 font-bold text-on-background">@cust.FullName</td>
+                            <td class="p-4 font-mono text-sm text-primary">@cust.PhoneNumber</td>
+                            <td class="p-4 text-center">
+                                @if (cust.TierName.Contains("Kim Cương") || cust.TierName.Contains("Diamond"))
+                                {
+                                    <span class="px-3 py-1 bg-secondary-container text-secondary rounded-full text-xs font-bold border border-secondary/30">💎 @cust.TierName</span>
+                                }
+                                else if (cust.TierName.Contains("Vàng") || cust.TierName.Contains("Gold"))
+                                {
+                                    <span class="px-3 py-1 bg-amber-500/10 text-amber-600 rounded-full text-xs font-bold border border-amber-500/30">🥇 @cust.TierName</span>
+                                }
+                                else
+                                {
+                                    <span class="px-3 py-1 bg-surface-variant text-on-surface-variant rounded-full text-xs font-bold">🥈 @cust.TierName</span>
+                                }
+                            </td>
+                            <td class="p-4 text-right font-mono tabular-nums font-bold text-base text-on-surface">@cust.TotalPoints.ToString("N0") pt</td>
+                            <td class="p-4 text-right font-mono tabular-nums font-bold text-base text-primary">@cust.AvailablePoints.ToString("N0") pt</td>
+                            <td class="p-4 whitespace-nowrap">@L[cust.IsActive ? "Customer_Active" : "Customer_Inactive"]</td>
+                            <td class="p-4 text-right whitespace-nowrap">
+                                <AppButton Variant="Outline" Size="Sm" OnClick="@(() => OpenHistoryAsync(cust))">
+                                    @L["Customer_Points_History"]
+                                </AppButton>
+                                <AuthorizeView Roles="@SystemConstants.Roles.Admin">
+                                    <AppButton Variant="Outline" Size="Sm" Disabled="@(!cust.IsActive || cust.AvailablePoints <= 0)"
+                                               OnClick="@(() => _customerToAdjust = cust)">
+                                        @L["Customer_Adjust_Title"]
+                                    </AppButton>
+                                    <AppButton Variant="Outline" Size="Sm" OnClick="@(() => _customerToChangeStatus = cust)">
+                                        @L[cust.IsActive ? "Customer_Deactivate" : "Customer_Reactivate"]
+                                    </AppButton>
+                                </AuthorizeView>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 
 @code {
     private List<CustomerDto> _customers = new();
+    private string _searchTerm = string.Empty;
     private bool _isLoading = true;
     private string? _errorMessage;
+    private CustomerDto? _customerToAdjust;
+    private CustomerDto? _customerToChangeStatus;
+    private bool _isChangingStatus;
+    private bool _statusChangeFailed;
+
+    private CustomerDto? _historyCustomer;
+    private List<CustomerPointsHistoryEntry>? _history;
+    private bool _historyError;
+    private string StatusActionKey => _customerToChangeStatus?.IsActive == false ? "Customer_Reactivate" : "Customer_Deactivate";
+
+    private async Task ReloadAfterConflictAsync()
+    {
+        _customerToAdjust = null;
+        await LoadData();
+    }
+
+    private void CloseHistory(bool isOpen)
+    {
+        if (!isOpen)
+            _historyCustomer = null;
+    }
+
+    private async Task OpenHistoryAsync(CustomerDto customer)
+    {
+        _historyCustomer = customer;
+        _history = null;
+        _historyError = false;
+        try
+        {
+            var history = await ApiClient.GetCustomerPointsHistoryAsync(customer.Id);
+            if (_historyCustomer == customer)
+                _history = history;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            if (_historyCustomer == customer)
+                _historyError = true;
+        }
+    }
+
+    private static string HistoryTypeKey(int type) => (LoyaltyTransactionType)type switch
+    {
+        LoyaltyTransactionType.Earn => "Customer_History_Earn",
+        LoyaltyTransactionType.Redeem => "Customer_History_Redeem",
+        LoyaltyTransactionType.Reversal => "Customer_History_Reversal",
+        LoyaltyTransactionType.ManualAdjustment => "Customer_Adjust_Title",
+        _ => "Customer_Points_History"
+    };
+
+    private void ApplyAdjustment(CustomerDto updated)
+    {
+        var index = _customers.FindIndex(customer => customer.Id == updated.Id);
+        if (index >= 0)
+        {
+            _customers[index] = updated;
+            _customers = _customers.OrderByDescending(customer => customer.TotalPoints).ToList();
+        }
+
+        _customerToAdjust = null;
+    }
+
+    private void CloseStatusDialog(bool isOpen)
+    {
+        if (!isOpen && !_isChangingStatus)
+        {
+            _customerToChangeStatus = null;
+            _statusChangeFailed = false;
+        }
+    }
+
+    private async Task ChangeStatusAsync()
+    {
+        if (_isChangingStatus || _customerToChangeStatus is not { } customer)
+        {
+            return;
+        }
+
+        _isChangingStatus = true;
+        _statusChangeFailed = false;
+        try
+        {
+            if (customer.IsActive)
+                await ApiClient.DeactivateCustomerAsync(customer.Id);
+            else
+                await ApiClient.ReactivateCustomerAsync(customer.Id);
+            customer.IsActive = !customer.IsActive;
+            _customerToChangeStatus = null;
+        }
+        catch (HttpRequestException)
+        {
+            _statusChangeFailed = true;
+        }
+        catch (TaskCanceledException)
+        {
+            _statusChangeFailed = true;
+        }
+        finally
+        {
+            _isChangingStatus = false;
+        }
+    }
+
+    private IReadOnlyList<CustomerDto> FilterCustomers()
+    {
+        var term = _searchTerm.Trim();
+        if (term.Length == 0)
+        {
+            return _customers;
+        }
+
+        return _customers.Where(customer =>
+            customer.FullName.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+            customer.PhoneNumber.Contains(term, StringComparison.Ordinal)).ToList();
+    }
 
     protected override async Task OnInitializedAsync()
     {

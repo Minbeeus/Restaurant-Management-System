@@ -56,12 +56,19 @@ window.CustomerDisplay = {
         });
     },
 
+    _bc: null,
+    _getBc: function () {
+        if (!this._bc && window.BroadcastChannel) {
+            this._bc = new BroadcastChannel('pizza_corner_customer_display');
+        }
+        return this._bc;
+    },
+
     broadcast: function (action, orderId) {
         try {
-            if (window.BroadcastChannel) {
-                const bc = new BroadcastChannel('pizza_corner_customer_display');
+            const bc = this._getBc();
+            if (bc) {
                 bc.postMessage({ action: action, orderId: orderId, timestamp: Date.now() });
-                bc.close();
             }
             localStorage.setItem('pizza_corner_customer_display_event', JSON.stringify({
                 action: action,

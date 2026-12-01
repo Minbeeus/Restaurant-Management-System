@@ -187,7 +187,13 @@
                                         Áp dụng
                                     </button>
                                 </div>
-                                @if (_discountAmount > 0)
+                                @if (!string.IsNullOrEmpty(_voucherMessage))
+                                {
+                                    <div class="mt-1 text-[11px] font-bold @(_voucherError ? "text-rose-600" : "text-primary")">
+                                        @_voucherMessage
+                                    </div>
+                                }
+                                else if (_discountAmount > 0)
                                 {
                                     <div class="mt-1 text-[11px] text-primary font-bold">
                                         Đã giảm: -@_discountAmount.ToString("N0") đ
@@ -451,6 +457,8 @@
     private decimal _cashReceived = 0; // Mặc định = 0 theo yêu cầu
     private string _voucherCode = string.Empty;
     private decimal _discountAmount;
+    private string? _voucherMessage;
+    private bool _voucherError;
     private string _customerPhone = string.Empty;
     private CustomerDto? _foundCustomer;
     private VietQrResponse? _qrData;
@@ -478,7 +486,7 @@
     }
     private decimal _totalDiscount => _discountAmount + AppliedDiscount + _memberDiscountAmount;
     private decimal FinalAmount => Math.Max(0, SubTotal - _totalDiscount);
-    private decimal TaxAmount => Math.Round(FinalAmount - (FinalAmount / 1.08m), 0);
+    private decimal TaxAmount => Math.Round(FinalAmount - (FinalAmount / Restaurant.Domain.Common.SystemConstants.FinancialDefaults.DefaultVatMultiplier), 0);
     private decimal ChangeAmount => Math.Max(0, _cashReceived - FinalAmount);
     private decimal MissingAmount => Math.Max(0, FinalAmount - _cashReceived);
 
@@ -494,7 +502,7 @@
     protected override async Task OnInitializedAsync()
     {
         _hubConnection = new HubConnectionBuilder()
-            .WithUrl(Endpoints.GetHubUrl())
+            .WithUrl(Endpoints.GetHubUrl("pos"))
             .WithAutomaticReconnect()
             .Build();
 
@@ -682,7 +690,7 @@
     {
         try
         {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            await JS.InvokeAsync<bool>("copyToClipboard", text);
             _copiedField = fieldName;
             StateHasChanged();
             await Task.Delay(2000);
@@ -745,12 +753,7 @@
         _errorMessage = string.Empty;
         try
         {
-            var req = new GenerateVietQrRequest
-            {
-                OrderId = OrderId,
-                BankName = "",
-                BankAccountNo = ""
-            };
+            var req = new GenerateVietQrRequest { OrderId = OrderId };
             var response = await Http.PostAsJsonAsync("api/v1/payments/vietqr", req);
             if (response.IsSuccessStatusCode)
             {
@@ -795,20 +798,43 @@
         }
     }
 
-    private void ApplyVoucher()
+    private async Task ApplyVoucher()
     {
         if (string.IsNullOrWhiteSpace(_voucherCode)) return;
-        if (_voucherCode.Equals("GIAM10", StringComparison.OrdinalIgnoreCase))
+        try
         {
-            _discountAmount = SubTotal * 0.10m;
+            VoucherValidationResponseDto? validation = null;
+            try
+            {
+                validation = await Http.GetFromJsonAsync<VoucherValidationResponseDto>(
+                    $"api/v1/vouchers/validate?code={Uri.EscapeDataString(_voucherCode)}&orderAmount={SubTotal}");
+            }
+            catch
+            {
+                var res = await Http.GetFromJsonAsync<AdminApiClient.ApiResponseWrapper<VoucherValidationResponseDto>>(
+                    $"api/v1/vouchers/validate?code={Uri.EscapeDataString(_voucherCode)}&orderAmount={SubTotal}");
+                validation = res?.Data;
+            }
+
+            if (validation != null && validation.IsValid)
+            {
+                _discountAmount = validation.DiscountAmount;
+                _voucherMessage = $"Áp dụng thành công: -{_discountAmount:N0} đ";
+                _voucherError = false;
+            }
+            else
+            {
+                _discountAmount = 0;
+                _voucherMessage = validation?.Message ?? "Mã giảm giá không hợp lệ hoặc đã hết hạn.";
+                _voucherError = true;
+            }
         }
-        else if (_voucherCode.Equals("GIAM20", StringComparison.OrdinalIgnoreCase))
+        catch (Exception ex)
         {
-            _discountAmount = SubTotal * 0.20m;
-        }
-        else
-        {
-            _discountAmount = 20000;
+            Console.WriteLine($"Error validating voucher in POS: {ex.Message}");
+            _discountAmount = 0;
+            _voucherMessage = "Không thể kiểm tra mã giảm giá lúc này.";
+            _voucherError = true;
         }
     }
 

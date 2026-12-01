@@ -56,11 +56,17 @@ public class ApplicationDbContext : DbContext
     public DbSet<Stocktake> Stocktakes => Set<Stocktake>();
     public DbSet<StocktakeItem> StocktakeItems => Set<StocktakeItem>();
     public DbSet<InventoryTransaction> InventoryTransactions => Set<InventoryTransaction>();
+    public DbSet<SystemSettingsRecord> SystemSettings => Set<SystemSettingsRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+        modelBuilder.Entity<SystemSettingsRecord>(builder =>
+        {
+            builder.Property(settings => settings.Id).ValueGeneratedNever();
+            builder.HasData(new SystemSettingsRecord { Id = SystemSettingsRecord.SingletonId });
+        });
 
         // Global Query Filter cho Soft Delete
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

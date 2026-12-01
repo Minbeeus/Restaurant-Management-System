@@ -18,6 +18,7 @@ public class ModifierService : IModifierService
     public async Task<List<ModifierGroupDto>> GetAllGroupsAsync()
     {
         return await _context.ModifierGroups
+            .AsNoTracking()
             .Include(mg => mg.ModifierOptions.OrderBy(o => o.SortOrder))
             .OrderBy(mg => mg.SortOrder)
             .Select(mg => new ModifierGroupDto
@@ -47,6 +48,7 @@ public class ModifierService : IModifierService
     public async Task<ModifierGroupDto?> GetGroupByIdAsync(int id)
     {
         var mg = await _context.ModifierGroups
+            .AsNoTracking()
             .Include(mg => mg.ModifierOptions.OrderBy(o => o.SortOrder))
             .FirstOrDefaultAsync(mg => mg.Id == id);
 

@@ -46,10 +46,21 @@ public class PosOrderService : IPosOrderService
         }
         else
         {
+            var pendingCancelOrderIds = await _context.ApprovalRequests
+                .AsNoTracking()
+                .Where(r => r.Type == (int)ApprovalType.CancelOrder && r.Status == (int)ApprovalStatus.PendingApproval && r.ReferenceId.HasValue)
+                .Select(r => r.ReferenceId!.Value)
+                .ToListAsync();
+
             activeOrders = await _context.Orders
                 .AsNoTracking()
                 .Where(o => o.ShiftId == currentShift.Id && o.TableId != null && o.PaymentStatus != (int)PaymentStatus.Paid && o.Status != (int)OrderStatus.Completed && o.Status != (int)OrderStatus.Cancelled)
                 .ToListAsync();
+
+            if (pendingCancelOrderIds.Any())
+            {
+                activeOrders = activeOrders.Where(o => !pendingCancelOrderIds.Contains(o.Id)).ToList();
+            }
         }
 
         var result = new List<TableStatusOverviewDto>();
@@ -533,6 +544,14 @@ public class PosOrderService : IPosOrderService
             }
 
             Order targetOrder;
+            var selectedCustomer = request.CustomerId is int selectedId
+                ? await _context.Customers.FirstOrDefaultAsync(customer => customer.Id == selectedId)
+                : null;
+            if (request.CustomerId.HasValue && selectedCustomer is null)
+            {
+                throw new InvalidOperationException(_localizer["Customer_Not_Active"]);
+            }
+
             if (activeOrder != null)
             {
                 targetOrder = activeOrder;
@@ -609,6 +628,12 @@ public class PosOrderService : IPosOrderService
                 }
             }
             
+            if (selectedCustomer is not null)
+            {
+                targetOrder.CustomerName = selectedCustomer.FullName;
+                targetOrder.CustomerPhone = selectedCustomer.PhoneNumber;
+            }
+
             foreach (var itemReq in request.Items)
             {
                 var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.Id == itemReq.MenuItemId);
@@ -669,20 +694,21 @@ public class PosOrderService : IPosOrderService
                     if (ptsCost > 0)
                     {
                         var cust = await _context.Customers.FirstOrDefaultAsync(c => c.Id == targetOrder.CustomerId.Value);
-                        if (cust != null)
+                        if (cust is null)
                         {
-                            cust.AvailablePoints = Math.Max(0, cust.AvailablePoints - ptsCost);
-                            targetOrder.LoyaltyPointsUsed += ptsCost;
-                            _context.LoyaltyTransactions.Add(new LoyaltyTransaction
-                            {
-                                CustomerId = cust.Id,
-                                OrderId = targetOrder.Id,
-                                Type = (int)LoyaltyTransactionType.Redeem,
-                                Points = -ptsCost,
-                                Description = $"Đổi {ptsCost} điểm nhận {itemReq.Quantity}x {menuItem.Name}",
-                                CreatedAt = DateTime.UtcNow
-                            });
+                            throw new InvalidOperationException(_localizer["Customer_Not_Active"]);
                         }
+                        cust.AvailablePoints = Math.Max(0, cust.AvailablePoints - ptsCost);
+                        targetOrder.LoyaltyPointsUsed += ptsCost;
+                        _context.LoyaltyTransactions.Add(new LoyaltyTransaction
+                        {
+                            CustomerId = cust.Id,
+                            OrderId = targetOrder.Id,
+                            Type = (int)LoyaltyTransactionType.Redeem,
+                            Points = -ptsCost,
+                            Description = $"Đổi {ptsCost} điểm nhận {itemReq.Quantity}x {menuItem.Name}",
+                            CreatedAt = DateTime.UtcNow
+                        });
                     }
                 }
 
@@ -909,48 +935,83 @@ public class PosOrderService : IPosOrderService
 
     public async Task<bool> ClearTableAsync(int tableId)
     {
-        var table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
-        if (table == null) return false;
-
-        table.Status = (int)TableStatus.Available;
-
-        var emptyOrders = await _context.Orders
-            .Include(o => o.OrderItems)
-            .Where(o => o.TableId == tableId && o.PaymentStatus != (int)PaymentStatus.Paid && o.Status != (int)OrderStatus.Completed && o.Status != (int)OrderStatus.Cancelled)
-            .ToListAsync();
-
-        foreach (var ord in emptyOrders)
+        var hasExistingTx = _context.Database.CurrentTransaction != null;
+        using var dbTransaction = hasExistingTx ? null : await _context.Database.BeginTransactionAsync();
+        try
         {
-            if (!ord.OrderItems.Any() || ord.OrderItems.All(i => i.Status == (int)OrderItemStatus.Voided))
+            var table = await _context.Tables.FirstOrDefaultAsync(t => t.Id == tableId);
+            if (table == null) return false;
+
+            table.Status = (int)TableStatus.Available;
+
+            var emptyOrders = await _context.Orders
+                .Include(o => o.OrderItems)
+                .Where(o => o.TableId == tableId && o.PaymentStatus != (int)PaymentStatus.Paid && o.Status != (int)OrderStatus.Completed && o.Status != (int)OrderStatus.Cancelled)
+                .ToListAsync();
+
+            foreach (var ord in emptyOrders)
             {
-                ord.Status = (int)OrderStatus.Cancelled;
-                ord.Note = string.IsNullOrEmpty(ord.Note) ? "[HỦY ĐƠN RỖNG]" : $"{ord.Note} | [HỦY ĐƠN RỖNG]";
+                if (!ord.OrderItems.Any() || ord.OrderItems.All(i => i.Status == (int)OrderItemStatus.Voided))
+                {
+                    ord.Status = (int)OrderStatus.Cancelled;
+                    ord.Note = string.IsNullOrEmpty(ord.Note) ? "[HỦY ĐƠN RỖNG]" : $"{ord.Note} | [HỦY ĐƠN RỖNG]";
+                }
             }
+
+            await _context.SaveChangesAsync();
+            if (dbTransaction != null)
+            {
+                await dbTransaction.CommitAsync();
+            }
+
+            await _notificationService.NotifyTableStatusSyncAsync(table.Id, "Available");
+            return true;
         }
-
-        await _context.SaveChangesAsync();
-
-        await _notificationService.NotifyTableStatusSyncAsync(table.Id, "Available");
-        return true;
+        catch
+        {
+            if (dbTransaction != null)
+            {
+                await dbTransaction.RollbackAsync();
+            }
+            throw;
+        }
     }
 
     public async Task<bool> CompleteOrderAsync(int orderId)
     {
-        var order = await _context.Orders.Include(o => o.Table).FirstOrDefaultAsync(o => o.Id == orderId);
-        if (order == null) return false;
-
-        order.Status = (int)OrderStatus.Completed;
-        if (order.Table != null && order.PaymentStatus == (int)PaymentStatus.Paid)
+        var hasExistingTx = _context.Database.CurrentTransaction != null;
+        using var dbTransaction = hasExistingTx ? null : await _context.Database.BeginTransactionAsync();
+        try
         {
-            order.Table.Status = (int)TableStatus.Available;
-        }
+            var order = await _context.Orders.Include(o => o.Table).FirstOrDefaultAsync(o => o.Id == orderId);
+            if (order == null) return false;
 
-        await _context.SaveChangesAsync();
-        if (order.TableId.HasValue)
-        {
-            await _notificationService.NotifyTableStatusSyncAsync(order.TableId.Value, "Available");
+            order.Status = (int)OrderStatus.Completed;
+            if (order.Table != null && order.PaymentStatus == (int)PaymentStatus.Paid)
+            {
+                order.Table.Status = (int)TableStatus.Available;
+            }
+
+            await _context.SaveChangesAsync();
+            if (dbTransaction != null)
+            {
+                await dbTransaction.CommitAsync();
+            }
+
+            if (order.TableId.HasValue)
+            {
+                await _notificationService.NotifyTableStatusSyncAsync(order.TableId.Value, "Available");
+            }
+            return true;
         }
-        return true;
+        catch
+        {
+            if (dbTransaction != null)
+            {
+                await dbTransaction.RollbackAsync();
+            }
+            throw;
+        }
     }
 
     public async Task<List<TakeawayOrderDto>> GetTakeawayOrdersAsync()
@@ -961,6 +1022,12 @@ public class PosOrderService : IPosOrderService
             return new List<TakeawayOrderDto>();
         }
 
+        var pendingCancelOrderIds = await _context.ApprovalRequests
+            .AsNoTracking()
+            .Where(r => r.Type == (int)ApprovalType.CancelOrder && r.Status == (int)ApprovalStatus.PendingApproval && r.ReferenceId.HasValue)
+            .Select(r => r.ReferenceId!.Value)
+            .ToListAsync();
+
         var orders = await _context.Orders
             .AsNoTracking()
             .Include(o => o.Customer)
@@ -968,7 +1035,7 @@ public class PosOrderService : IPosOrderService
             .Include(o => o.Payments)
             .Include(o => o.OrderItems)
                 .ThenInclude(oi => oi.OrderItemModifiers)
-            .Where(o => o.ShiftId == currentShift.Id && (o.OrderType == (int)OrderType.Pickup || o.TableId == null))
+            .Where(o => o.ShiftId == currentShift.Id && (o.OrderType == (int)OrderType.Pickup || o.TableId == null) && !pendingCancelOrderIds.Contains(o.Id))
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
 
@@ -977,6 +1044,14 @@ public class PosOrderService : IPosOrderService
 
     public async Task<TakeawayOrderDto?> GetTakeawayOrderByIdAsync(int orderId)
     {
+        var pendingCancelOrderIds = await _context.ApprovalRequests
+            .AsNoTracking()
+            .Where(r => r.Type == (int)ApprovalType.CancelOrder && r.Status == (int)ApprovalStatus.PendingApproval && r.ReferenceId.HasValue)
+            .Select(r => r.ReferenceId!.Value)
+            .ToListAsync();
+
+        if (pendingCancelOrderIds.Contains(orderId)) return null;
+
         var order = await _context.Orders
             .AsNoTracking()
             .Include(o => o.Customer)
@@ -994,6 +1069,12 @@ public class PosOrderService : IPosOrderService
         var currentShift = await _context.Shifts.FirstOrDefaultAsync(s => s.Status == (int)ShiftStatus.Open);
         if (currentShift == null) return null;
 
+        var pendingCancelOrderIds = await _context.ApprovalRequests
+            .AsNoTracking()
+            .Where(r => r.Type == (int)ApprovalType.CancelOrder && r.Status == (int)ApprovalStatus.PendingApproval && r.ReferenceId.HasValue)
+            .Select(r => r.ReferenceId!.Value)
+            .ToListAsync();
+
         var order = await _context.Orders
             .AsNoTracking()
             .Include(o => o.Customer)
@@ -1001,9 +1082,22 @@ public class PosOrderService : IPosOrderService
             .Include(o => o.Payments)
             .Include(o => o.OrderItems)
                 .ThenInclude(oi => oi.OrderItemModifiers)
-            .FirstOrDefaultAsync(o => o.ShiftId == currentShift.Id && o.TableId == tableId && o.PaymentStatus != (int)PaymentStatus.Paid && o.Status != (int)OrderStatus.Completed && o.Status != (int)OrderStatus.Cancelled);
+            .FirstOrDefaultAsync(o => o.ShiftId == currentShift.Id && o.TableId == tableId && o.PaymentStatus != (int)PaymentStatus.Paid && o.Status != (int)OrderStatus.Completed && o.Status != (int)OrderStatus.Cancelled && !pendingCancelOrderIds.Contains(o.Id));
 
-        return order == null ? null : MapToTakeawayDto(order);
+        if (order == null) return null;
+
+        var pendingVoidItemIds = await _context.ApprovalRequests
+            .AsNoTracking()
+            .Where(r => r.Type == (int)ApprovalType.Void && r.Status == (int)ApprovalStatus.PendingApproval && r.ReferenceId.HasValue)
+            .Select(r => r.ReferenceId!.Value)
+            .ToListAsync();
+
+        if (pendingVoidItemIds.Any())
+        {
+            order.OrderItems = order.OrderItems.Where(oi => !pendingVoidItemIds.Contains(oi.Id)).ToList();
+        }
+
+        return MapToTakeawayDto(order);
     }
 
     private static TakeawayOrderDto MapToTakeawayDto(Order o)

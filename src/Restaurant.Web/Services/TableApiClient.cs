@@ -126,4 +126,21 @@ public class TableApiClient
         var response = await _httpClient.PostAsJsonAsync($"/api/v1/areas/{areaId}/layout/batch-update", layout);
         return response.IsSuccessStatusCode;
     }
+
+    public async Task<byte[]?> GetTableQrCodeBytesAsync(int tableId, string? baseUrl = null)
+    {
+        await SetAuthorizationHeaderAsync();
+        var url = $"/api/v1/tables/{tableId}/qr-code";
+        if (!string.IsNullOrWhiteSpace(baseUrl))
+        {
+            url += $"?baseUrl={Uri.EscapeDataString(baseUrl)}";
+        }
+
+        var response = await _httpClient.GetAsync(url);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+        return await response.Content.ReadAsByteArrayAsync();
+    }
 }

@@ -13,14 +13,15 @@ namespace Restaurant.WebAPI.Controllers;
 public class PosOrdersController : ControllerBase
 {
     private readonly IPosOrderService _posOrderService;
+    private readonly ILogger<PosOrdersController> _logger;
 
-    public PosOrdersController(IPosOrderService posOrderService)
+    public PosOrdersController(IPosOrderService posOrderService, ILogger<PosOrdersController> logger)
     {
         _posOrderService = posOrderService;
+        _logger = logger;
     }
 
     [HttpGet("tables/overview")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetTablesOverview()
     {
         try
@@ -36,18 +37,18 @@ public class PosOrdersController : ControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Error getting table status overview");
             return StatusCode(500, new
             {
                 success = false,
                 data = new List<TableStatusOverviewDto>(),
-                error = new { code = "TABLE_OVERVIEW_ERROR", message = ex.Message, inner = ex.InnerException?.Message },
+                error = new { code = "TABLE_OVERVIEW_ERROR", message = "Không thể tải dữ liệu trạng thái bàn ăn." },
                 timestamp = DateTime.UtcNow
             });
         }
     }
 
     [HttpGet("takeaway/orders")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetTakeawayOrders()
     {
         try
@@ -63,18 +64,18 @@ public class PosOrdersController : ControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Error getting takeaway orders");
             return StatusCode(500, new
             {
                 success = false,
                 data = new List<TakeawayOrderDto>(),
-                error = new { code = "TAKEAWAY_ORDERS_ERROR", message = ex.Message },
+                error = new { code = "TAKEAWAY_ORDERS_ERROR", message = "Không thể tải dữ liệu đơn mang về." },
                 timestamp = DateTime.UtcNow
             });
         }
     }
 
     [HttpGet("takeaway/orders/{id}")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetTakeawayOrderById(int id)
     {
         var result = await _posOrderService.GetTakeawayOrderByIdAsync(id);
@@ -90,7 +91,6 @@ public class PosOrdersController : ControllerBase
     }
 
     [HttpGet("tables/{tableId}/active-order")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetActiveOrderForTable(int tableId)
     {
         var result = await _posOrderService.GetActiveOrderForTableAsync(tableId);
@@ -381,7 +381,6 @@ public class PosOrdersController : ControllerBase
     }
 
     [HttpPost("orders/submit")]
-    [AllowAnonymous]
     public async Task<IActionResult> SubmitOrder([FromBody] SubmitPosOrderRequest request)
     {
         try
@@ -411,6 +410,7 @@ public class PosOrdersController : ControllerBase
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Internal error submitting POS order");
             return StatusCode(500, new
             {
                 success = false,
@@ -418,7 +418,7 @@ public class PosOrdersController : ControllerBase
                 error = new
                 {
                     code = "INTERNAL_ERROR",
-                    message = ex.Message
+                    message = "Đã xảy ra lỗi hệ thống khi xử lý đơn hàng."
                 },
                 timestamp = DateTime.UtcNow
             });
@@ -426,7 +426,6 @@ public class PosOrdersController : ControllerBase
     }
 
     [HttpPost("orders/{id}/print-temp-bill")]
-    [AllowAnonymous]
     public async Task<IActionResult> PrintTempBill(int id)
     {
         var success = await _posOrderService.PrintTempBillAsync(id);
@@ -455,7 +454,6 @@ public class PosOrdersController : ControllerBase
     }
 
     [HttpPost("tables/{id}/clear")]
-    [AllowAnonymous]
     public async Task<IActionResult> ClearTable(int id)
     {
         var success = await _posOrderService.ClearTableAsync(id);
@@ -484,7 +482,6 @@ public class PosOrdersController : ControllerBase
     }
 
     [HttpPost("tables/{id}/occupy")]
-    [AllowAnonymous]
     public async Task<IActionResult> OccupyTable(int id)
     {
         var result = await _posOrderService.OccupyTableAsync(id);
@@ -497,7 +494,6 @@ public class PosOrdersController : ControllerBase
     }
 
     [HttpPost("tables/{id}/release")]
-    [AllowAnonymous]
     public async Task<IActionResult> ReleaseTable(int id)
     {
         var result = await _posOrderService.ReleaseTableAsync(id);

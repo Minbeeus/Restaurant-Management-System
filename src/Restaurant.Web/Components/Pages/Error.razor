@@ -1,30 +1,76 @@
 ﻿@page "/Error"
+@layout Restaurant.Web.Components.Layout.EmptyLayout
 @using System.Diagnostics
+@inject NavigationManager Navigation
 
-<PageTitle>Error</PageTitle>
+<PageTitle>Sự cố kết nối - Pizza Conner</PageTitle>
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<div class="min-h-screen w-full flex items-center justify-center bg-surface-low p-4 font-body select-none">
+    <div class="w-full max-w-lg bg-surface rounded-3xl shadow-xl border border-outline-variant/40 p-8 md:p-10 flex flex-col items-center text-center animate-fade-in">
+        
+        <!-- Brand Header & Graphic -->
+        <div class="relative w-24 h-24 mb-4">
+            <div class="w-24 h-24 rounded-full bg-red-500/10 border-2 border-red-500/20 flex items-center justify-center text-error shadow-inner">
+                <span class="material-symbols-outlined text-5xl">soup_kitchen</span>
+            </div>
+            <div class="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-error text-white flex items-center justify-center shadow-md">
+                <span class="material-symbols-outlined text-[18px]">priority_high</span>
+            </div>
+        </div>
 
-@if (ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@RequestId</code>
-    </p>
-}
+        <!-- Title & Subtitle -->
+        <h1 class="font-heading font-black text-xl md:text-2xl text-on-surface m-0 tracking-tight">
+            Rất tiếc, đã có sự cố kết nối xảy ra!
+        </h1>
+        <p class="text-xs md:text-sm text-on-surface-variant mt-2 leading-relaxed max-w-sm">
+            Hệ thống nhà hàng <strong>Pizza Conner</strong> không thể hoàn tất yêu cầu lúc này. Dữ liệu đơn hàng của bạn vẫn được bảo vệ an toàn.
+        </p>
 
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+        <!-- Help instructions -->
+        <div class="w-full bg-surface-low rounded-2xl p-4 my-5 border border-outline-variant/40 text-left text-xs text-on-surface-variant space-y-2">
+            <div class="flex items-center gap-2 font-bold text-on-surface">
+                <span class="material-symbols-outlined text-primary text-[18px]">lightbulb</span>
+                <span>Gợi ý xử lý nhanh:</span>
+            </div>
+            <ul class="list-disc pl-5 space-y-1 text-[11px] leading-relaxed">
+                <li>Kiểm tra lại kết nối mạng Wi-Fi hoặc 4G/5G của thiết bị.</li>
+                <li>Thử bấm nút <strong>"Tải lại trang"</strong> bên dưới.</li>
+                <li>Nếu sự cố vẫn tiếp diễn, vui lòng thông báo cho Quản lý ca hoặc Quản trị viên.</li>
+            </ul>
+            @if (ShowRequestId)
+            {
+                <div class="pt-2 border-t border-outline-variant/30 text-[10px] font-mono text-outline flex justify-between items-center">
+                    <span>Mã tra soát (Trace ID):</span>
+                    <span class="bg-surface px-1.5 py-0.5 rounded border border-outline-variant/40 select-all">@RequestId</span>
+                </div>
+            }
+        </div>
 
-@code{
+        <!-- Action Buttons -->
+        <div class="flex flex-col sm:flex-row gap-3 w-full">
+            <button class="flex-1 py-3 px-4 bg-primary hover:bg-[#3d5600] active:scale-95 text-on-primary rounded-2xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                    onclick="window.location.reload()">
+                <span class="material-symbols-outlined text-lg">refresh</span>
+                <span>Tải lại trang</span>
+            </button>
+            <a href="/" 
+               class="flex-1 py-3 px-4 bg-surface-high hover:bg-surface-variant active:scale-95 text-on-surface border border-outline-variant rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer text-center">
+                <span class="material-symbols-outlined text-lg">home</span>
+                <span>Về trang chủ</span>
+            </a>
+        </div>
+
+        <!-- Back to POS Link -->
+        <div class="mt-6 pt-3 border-t border-outline-variant/30 w-full">
+            <a href="/pos/tables" class="text-xs font-semibold text-secondary hover:text-primary transition-colors inline-flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">point_of_sale</span>
+                <span>Chuyển về Màn hình Thu ngân POS</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+@code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 

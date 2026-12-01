@@ -14,6 +14,7 @@ public class FileLoggerProvider : ILoggerProvider
 
 public class FileLogger : ILogger
 {
+    private static readonly object _lock = new();
     private readonly string _categoryName;
 
     public FileLogger(string categoryName)
@@ -23,23 +24,32 @@ public class FileLogger : ILogger
 
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-    public bool IsEnabled(LogLevel logLevel) => true;
+    public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
         if (!IsEnabled(logLevel)) return;
         
         var message = formatter(state, exception);
-        var log = $"[{DateTime.UtcNow}] [{logLevel}] {_categoryName}: {message}\n";
+        var log = $"[{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}] [{logLevel}] {_categoryName}: {message}\n";
         if (exception != null)
         {
             log += exception.ToString() + "\n";
         }
         
-        try
+        lock (_lock)
         {
-            System.IO.File.AppendAllText("blazor_errors.log", log);
+            try
+            {
+                var logDir = Path.Combine(AppContext.BaseDirectory, "logs");
+                if (!Directory.Exists(logDir))
+                {
+                    Directory.CreateDirectory(logDir);
+                }
+                var logFile = Path.Combine(logDir, $"blazor_{DateTime.UtcNow:yyyyMMdd}.log");
+                System.IO.File.AppendAllText(logFile, log);
+            }
+            catch { }
         }
-        catch { }
     }
 }

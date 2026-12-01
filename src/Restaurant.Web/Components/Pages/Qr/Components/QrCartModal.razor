@@ -1,4 +1,6 @@
 @using Restaurant.Web.Components.Pages.Qr.Components
+@using Restaurant.Application.DTOs
+@inject HttpClient Http
 
 @if (IsOpen)
 {
@@ -226,7 +228,7 @@
         }
     }
 
-    private void ApplyVoucher()
+    private async Task ApplyVoucher()
     {
         VoucherError = string.Empty;
         VoucherSuccess = string.Empty;
@@ -239,20 +241,36 @@
             return;
         }
 
-        // Demo: hardcode a few sample codes — replace with real API call if needed
-        if (code == "PIZZA10")
+        var orderTotal = CartItems.Sum(x => x.Price * x.Quantity);
+        try
         {
-            DiscountAmount = CartItems.Sum(x => x.Price * x.Quantity) * 0.10m;
-            VoucherSuccess = $"Áp dụng thành công! Giảm 10% ({DiscountAmount:N0}đ)";
+            VoucherValidationResponseDto? validation = null;
+            try
+            {
+                validation = await Http.GetFromJsonAsync<VoucherValidationResponseDto>(
+                    $"api/v1/vouchers/validate?code={Uri.EscapeDataString(code)}&orderAmount={orderTotal}");
+            }
+            catch
+            {
+                var res = await Http.GetFromJsonAsync<AdminApiClient.ApiResponseWrapper<VoucherValidationResponseDto>>(
+                    $"api/v1/vouchers/validate?code={Uri.EscapeDataString(code)}&orderAmount={orderTotal}");
+                validation = res?.Data;
+            }
+
+            if (validation != null && validation.IsValid)
+            {
+                DiscountAmount = validation.DiscountAmount;
+                VoucherSuccess = $"Áp dụng thành công! {validation.Message}";
+            }
+            else
+            {
+                VoucherError = validation?.Message ?? "Mã giảm giá không hợp lệ hoặc đã hết hạn.";
+            }
         }
-        else if (code == "WELCOME50K")
+        catch (Exception ex)
         {
-            DiscountAmount = 50000;
-            VoucherSuccess = "Áp dụng thành công! Giảm 50,000đ";
-        }
-        else
-        {
-            VoucherError = "Mã giảm giá không hợp lệ hoặc đã hết hạn.";
+            Console.WriteLine($"Error validating voucher: {ex.Message}");
+            VoucherError = "Không thể kiểm tra mã giảm giá lúc này. Vui lòng thử lại.";
         }
     }
 

@@ -85,7 +85,7 @@ else
                                 @log.Details
                             </td>
                             <td class="py-4 px-6 text-right font-mono text-xs text-on-surface-variant whitespace-nowrap">
-                                @(string.IsNullOrEmpty(log.IpAddress) ? "127.0.0.1" : log.IpAddress)
+                                @(string.IsNullOrEmpty(log.IpAddress) ? "-" : log.IpAddress)
                             </td>
                         </tr>
                     }

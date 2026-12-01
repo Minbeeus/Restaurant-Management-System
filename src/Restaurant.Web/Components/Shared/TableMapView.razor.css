@@ -1,0 +1,76 @@
+.bg-grid-pattern {
+    background-image: linear-gradient(to right, rgba(0,0,0,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+.bg-grid-pattern-light {
+    background-image: linear-gradient(to right, rgba(0,0,0,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.02) 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+.table-element {
+    will-change: transform;
+    touch-action: none;
+}
+
+.table-element.dragging {
+    z-index: 50;
+    opacity: 0.9;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+.table-element.collision {
+    border-color: #ef4444 !important;
+    background-color: #fef2f2 !important;
+    border-width: 2px !important;
+    border-style: dashed !important;
+    animation: shake 0.5s;
+}
+
+/* Explicit Table Status Styling (Tailwind-purge resistant) */
+.table-status-available {
+    background-color: #ffffff;
+    color: #1e293b;
+    border: 2px solid #C4C9B3;
+}
+.table-status-available:hover {
+    border-color: #059669;
+}
+
+.table-status-occupied {
+    background-color: #fff1f2;
+    color: #9f1239;
+    border: 2px solid #fb7185;
+}
+
+.table-status-serving {
+    background-color: #ecfdf5;
+    color: #065f46;
+    border: 2px solid #10b981;
+}
+
+.table-status-billing {
+    background-color: #fffbeb;
+    color: #78350f;
+    border: 2px solid #f59e0b;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.4);
+}
+
+.table-status-paid {
+    background-color: #eff6ff;
+    color: #1e40af;
+    border: 2px solid #60a5fa;
+}
+
+.table-status-inactive {
+    background-color: #f1f5f9;
+    color: #64748b;
+    border: 2px solid #cbd5e1;
+    opacity: 0.6;
+}
+
+@keyframes shake {
+    0%, 100% { transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(0deg); }
+    20%, 60% { transform: translate(calc(var(--tw-translate-x) - 4px), var(--tw-translate-y)) rotate(-2deg); }
+    40%, 80% { transform: translate(calc(var(--tw-translate-x) + 4px), var(--tw-translate-y)) rotate(2deg); }
+}

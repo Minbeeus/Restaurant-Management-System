@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
+using Restaurant.Domain.Common;
 using Restaurant.Domain.Entities;
 using Restaurant.Domain.Enums;
 using Restaurant.Infrastructure.Persistence;
@@ -22,7 +23,6 @@ public class BillViewerService : IBillViewerService
             .AsNoTracking()
             .Include(o => o.Table!)
                 .ThenInclude(t => t.Area)
-            .Include(o => o.Customer)
             .Include(o => o.CreatedByUser)
             .Include(o => o.Payments)
             .Include(o => o.OrderItems)
@@ -38,7 +38,9 @@ public class BillViewerService : IBillViewerService
             query = query.Where(o =>
                 o.OrderCode.ToLower().Contains(kw) ||
                 (o.CustomerName != null && o.CustomerName.ToLower().Contains(kw)) ||
-                (o.CustomerPhone != null && o.CustomerPhone.ToLower().Contains(kw)));
+                (o.CustomerPhone != null && o.CustomerPhone.ToLower().Contains(kw)) ||
+                _context.Customers.IgnoreQueryFilters().Any(customer => customer.Id == o.CustomerId &&
+                    (customer.FullName.ToLower().Contains(kw) || customer.PhoneNumber.Contains(kw))));
         }
 
         if (request.FromDate.HasValue) query = query.Where(o => o.CreatedAt >= request.FromDate.Value);
@@ -58,7 +60,12 @@ public class BillViewerService : IBillViewerService
             .Take(request.PageSize)
             .ToListAsync();
 
-        return orders.Select(MapToBillDetailDto).ToList();
+        var customerIds = orders.Where(o => o.CustomerId.HasValue).Select(o => o.CustomerId!.Value).Distinct().ToArray();
+        var members = await _context.Customers.IgnoreQueryFilters().AsNoTracking()
+            .Where(customer => customerIds.Contains(customer.Id))
+            .ToDictionaryAsync(customer => customer.Id);
+        return orders.Select(order => MapToBillDetailDto(order,
+            order.CustomerId is int id ? members.GetValueOrDefault(id) : null)).ToList();
     }
 
     public async Task<BillDetailDto?> GetBillDetailsAsync(int orderId)
@@ -67,7 +74,6 @@ public class BillViewerService : IBillViewerService
             .AsNoTracking()
             .Include(o => o.Table!)
                 .ThenInclude(t => t.Area)
-            .Include(o => o.Customer)
             .Include(o => o.CreatedByUser)
             .Include(o => o.Payments)
             .Include(o => o.OrderItems)
@@ -78,7 +84,10 @@ public class BillViewerService : IBillViewerService
             .FirstOrDefaultAsync(o => o.Id == orderId);
 
         if (order == null) return null;
-        return MapToBillDetailDto(order);
+        var member = order.CustomerId is int id
+            ? await _context.Customers.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(customer => customer.Id == id)
+            : null;
+        return MapToBillDetailDto(order, member);
     }
 
     public async Task<K80ReceiptDto?> GetBillK80ReceiptAsync(int orderId)
@@ -158,7 +167,7 @@ public class BillViewerService : IBillViewerService
         };
     }
 
-    private static BillDetailDto MapToBillDetailDto(Order o)
+    private static BillDetailDto MapToBillDetailDto(Order o, Customer? member)
     {
         var paidPayment = o.Payments.FirstOrDefault(p => p.Status == (int)PaymentStatus.Paid);
         bool isPaid = o.PaymentStatus == (int)PaymentStatus.Paid || paidPayment != null;
@@ -194,11 +203,11 @@ public class BillViewerService : IBillViewerService
             TableAreaName = tableAreaName,
             OrderType = orderTypeName,
             CashierName = o.CreatedByUser?.FullName ?? "Thu ngân",
-            CustomerName = !string.IsNullOrWhiteSpace(o.CustomerName) ? o.CustomerName : (o.Customer?.FullName ?? "Khách lẻ"),
-            CustomerPhone = o.CustomerPhone ?? o.Customer?.PhoneNumber ?? string.Empty,
+            CustomerName = !string.IsNullOrWhiteSpace(o.CustomerName) ? o.CustomerName : (member?.FullName ?? "Khách lẻ"),
+            CustomerPhone = o.CustomerPhone ?? member?.PhoneNumber ?? string.Empty,
             SubTotal = o.SubTotal,
             DiscountAmount = o.DiscountAmount,
-            TaxAmount = Math.Round(o.TotalAmount - (o.TotalAmount / 1.08m), 0),
+            TaxAmount = Math.Round(o.TotalAmount - (o.TotalAmount / SystemConstants.FinancialDefaults.DefaultVatMultiplier), 0),
             TotalAmount = o.TotalAmount,
             PaymentMethodName = payMethodName,
             OrderStatusName = statusName,
@@ -215,6 +224,14 @@ public class BillViewerService : IBillViewerService
                 DiscountAmount = i.DiscountAmount,
                 ParentItemId = i.ParentItemId,
                 Note = i.Note,
+                KitchenStatus = i.KitchenStatus,
+                KitchenStatusName = ((KitchenStatus)i.KitchenStatus) switch
+                {
+                    KitchenStatus.Pending => "Chờ bếp",
+                    KitchenStatus.Processing => "Đang nấu",
+                    KitchenStatus.Done => "Đã xong",
+                    _ => "Chờ bếp"
+                },
                 Modifiers = i.OrderItemModifiers.Select(m => m.ModifierOption?.Name ?? m.ModifierOptionName ?? string.Empty)
                     .Where(s => !string.IsNullOrEmpty(s) &&
                                 !s.Contains("Sốt", StringComparison.OrdinalIgnoreCase) &&

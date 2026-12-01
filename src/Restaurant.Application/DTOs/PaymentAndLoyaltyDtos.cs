@@ -1,5 +1,11 @@
 namespace Restaurant.Application.DTOs;
 
+public sealed record CustomerPointsAdjustmentRequest(int? Points, int ExpectedAvailablePoints, string Reason)
+{
+    public const string IDEMPOTENCY_HEADER = "X-Idempotency-Key";
+    public const int MAX_REASON_LENGTH = 500;
+}
+
 public class CustomerDto
 {
     public int Id { get; set; }
@@ -10,7 +16,11 @@ public class CustomerDto
     public decimal DiscountPercent { get; set; }
     public int TotalPoints { get; set; }
     public int AvailablePoints { get; set; }
+    public bool IsActive { get; set; } = true;
 }
+
+public sealed record CustomerPointsHistoryEntry(int Type, int Points, string? Description,
+    int? PerformedByUserId, int? OrderId, DateTime CreatedAt);
 
 public class CreateCustomerRequest
 {
@@ -27,9 +37,9 @@ public class RedeemPointsRequest
 public class GenerateVietQrRequest
 {
     public int OrderId { get; set; }
-    public string BankAccountNo { get; set; } = "11102042003";
-    public string BankName { get; set; } = "TPBank";
-    public string AccountHolder { get; set; } = "VAN CONG MINH";
+    public string BankAccountNo { get; set; } = string.Empty;
+    public string BankName { get; set; } = string.Empty;
+    public string AccountHolder { get; set; } = string.Empty;
 }
 
 public class VietQrResponse
@@ -41,9 +51,9 @@ public class VietQrResponse
     public string QrImageUrl { get; set; } = string.Empty;
     public string SepayQrUrl { get; set; } = string.Empty;
     public string StaticQrUrl { get; set; } = string.Empty;
-    public string BankAccountNo { get; set; } = "11102042003";
-    public string BankName { get; set; } = "TPBank";
-    public string AccountHolder { get; set; } = "VAN CONG MINH";
+    public string BankAccountNo { get; set; } = string.Empty;
+    public string BankName { get; set; } = string.Empty;
+    public string AccountHolder { get; set; } = string.Empty;
 }
 
 public class SepayWebhookPayload

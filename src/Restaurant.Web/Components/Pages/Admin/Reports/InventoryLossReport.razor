@@ -4,6 +4,7 @@
 @using Restaurant.Application.DTOs
 @using Restaurant.Web.Services
 @inject AdminApiClient ApiClient
+@inject IJSRuntime JS
 
 <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
     <div>
@@ -15,15 +16,15 @@
     <div class="flex flex-wrap items-center gap-2">
         <div class="inline-flex rounded-lg border border-outline-variant/40 p-1 bg-surface-container-low shadow-xs text-xs font-bold">
             <button class="px-3 py-1.5 rounded-md transition-colors @(_filterPreset == "30days" ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => SetPreset("30days")'>
+                    @onclick='() => ApplyPreset("30days")'>
                 30 ngày qua
             </button>
             <button class="px-3 py-1.5 rounded-md transition-colors @(_filterPreset == "month" ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => SetPreset("month")'>
+                    @onclick='() => ApplyPreset("month")'>
                 Tháng này
             </button>
             <button class="px-3 py-1.5 rounded-md transition-colors @(_filterPreset == "all" ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => SetPreset("all")'>
+                    @onclick='() => ApplyPreset("all")'>
                 Tất cả
             </button>
         </div>
@@ -40,6 +41,12 @@
         <button class="p-2 bg-surface-container text-on-surface hover:bg-surface-container-high rounded-lg border border-outline-variant/40 transition-colors shadow-xs"
                 @onclick="LoadData" title="Tải lại">
             <span class="material-symbols-outlined text-[18px] @(_isLoading ? "animate-spin text-primary" : "")">refresh</span>
+        </button>
+
+        <button type="button" class="flex items-center gap-1.5 px-3 py-2 bg-primary text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                @onclick="ExportCsv" disabled="@(!CanExport)">
+            <span class="material-symbols-outlined text-sm">download</span>
+            Xuất CSV
         </button>
     </div>
 </div>
@@ -120,11 +127,17 @@
 
     protected override async Task OnInitializedAsync()
     {
-        SetPreset("30days", triggerLoad: false);
+        SetPreset("30days");
         await LoadData();
     }
 
-    private void SetPreset(string preset, bool triggerLoad = true)
+    private Task ApplyPreset(string preset)
+    {
+        SetPreset(preset);
+        return LoadData();
+    }
+
+    private void SetPreset(string preset)
     {
         _filterPreset = preset;
         var today = DateTime.Today;
@@ -143,11 +156,6 @@
                 _fromDate = null;
                 _toDate = null;
                 break;
-        }
-
-        if (triggerLoad)
-        {
-            _ = LoadData();
         }
     }
 
@@ -169,20 +177,53 @@
         }
     }
 
+    private (DateTime? From, DateTime? To) _appliedRange;
+    private int _loadVersion;
+    private bool CanExport => !_isLoading && (_summary.DiscrepancyItems.Count > 0 || _summary.TotalWasteAmount != 0);
+
     private async Task LoadData()
     {
+        var version = ++_loadVersion;
+        var range = (From: _fromDate, To: _toDate);
         _isLoading = true;
         try
         {
-            _summary = await ApiClient.GetInventoryLossSummaryAsync(_fromDate, _toDate);
+            var report = await ApiClient.GetInventoryLossSummaryAsync(range.From, range.To);
+            if (version == _loadVersion)
+            {
+                _summary = report;
+                _appliedRange = (report.FromDate ?? range.From, report.ToDate ?? range.To);
+            }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading loss summary: {ex.Message}");
+            Console.WriteLine($"Error loading report: {ex.Message}");
+            if (version == _loadVersion)
+                _summary = new InventoryLossSummaryDto();
         }
         finally
         {
-            _isLoading = false;
+            if (version == _loadVersion)
+                _isLoading = false;
         }
+    }
+
+    private async Task ExportCsv()
+    {
+        if (!CanExport)
+            return;
+
+        var csv = new ReportCsv();
+        csv.AddRow("Loại dòng", "Nguyên liệu", "Đơn vị", "Lượng hệ thống", "Lượng thực tế",
+            "Chênh lệch", "Lý do / Ghi chú", "Giá trị thất thoát (VND)");
+        foreach (var item in _summary.DiscrepancyItems)
+        {
+            csv.AddRow("Chi tiết", item.MaterialName, item.UnitName, item.SystemQuantity,
+                item.ActualQuantity, item.Difference, item.Note ?? "Hao hụt kiểm kê", -item.DifferenceValue);
+        }
+
+        csv.AddRow("Tổng hợp", null, null, null, null, null, "Tổng chênh lệch kiểm kê", -_summary.TotalVarianceAmount);
+        csv.AddRow("Tổng hợp", null, null, null, null, null, "Tổng hao hụt", -_summary.TotalWasteAmount);
+        await csv.DownloadAsync(JS, "BaoCaoHaoHutKho", _appliedRange.From, _appliedRange.To);
     }
 }

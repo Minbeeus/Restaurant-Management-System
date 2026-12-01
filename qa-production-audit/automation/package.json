@@ -1,0 +1,26 @@
+{
+  "name": "pizza-corner-qa-automation",
+  "version": "1.0.0",
+  "description": "Production Automated Test Suite for Pizza Corner RMS (E2E, Responsive, API, Security)",
+  "main": "api/api-test-suite.js",
+  "scripts": {
+    "test:api": "node api/api-test-suite.js",
+    "test:security": "node security/security-test-suite.js",
+    "test:e2e": "node e2e/e2e-ui-responsive-suite.js",
+    "test:all": "node api/api-test-suite.js && node security/security-test-suite.js && node e2e/e2e-ui-responsive-suite.js"
+  },
+  "keywords": [
+    "qa",
+    "automation",
+    "playwright",
+    "security",
+    "api-testing",
+    "responsive",
+    "blazor"
+  ],
+  "author": "Senior QA Lead, SDET & Security Engineer",
+  "license": "ISC",
+  "dependencies": {
+    "playwright": "^1.65.1"
+  }
+}

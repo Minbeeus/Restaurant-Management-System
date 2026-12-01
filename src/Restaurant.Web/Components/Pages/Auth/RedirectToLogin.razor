@@ -1,0 +1,29 @@
+@inject NavigationManager Navigation
+
+@code {
+    protected override void OnInitialized()
+    {
+        var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
+        if (relativeUri.Contains("login", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var loginUrl = "/admin/login";
+
+        if (relativeUri.StartsWith("pos", StringComparison.OrdinalIgnoreCase))
+        {
+            loginUrl = "/pos/login";
+        }
+        else if (relativeUri.StartsWith("kds", StringComparison.OrdinalIgnoreCase))
+        {
+            loginUrl = "/kds/login";
+        }
+
+        var destination = string.IsNullOrWhiteSpace(relativeUri)
+            ? loginUrl
+            : $"{loginUrl}?ReturnUrl={Uri.EscapeDataString("/" + relativeUri)}";
+
+        Navigation.NavigateTo(destination, forceLoad: true);
+    }
+}

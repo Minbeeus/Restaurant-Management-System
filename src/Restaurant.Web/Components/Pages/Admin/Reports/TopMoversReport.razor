@@ -4,6 +4,7 @@
 @using Restaurant.Application.DTOs
 @using Restaurant.Web.Services
 @inject AdminApiClient ApiClient
+@inject IJSRuntime JS
 
 <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
     <div>
@@ -15,19 +16,19 @@
     <div class="flex flex-wrap items-center gap-2">
         <div class="inline-flex rounded-lg border border-outline-variant/40 p-1 bg-surface-container-low shadow-xs text-xs font-bold">
             <button class="px-3 py-1.5 rounded-md transition-colors @(_filterPreset == "today" ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => SetPreset("today")'>
+                    @onclick='() => ApplyPreset("today")'>
                 Hôm nay
             </button>
             <button class="px-3 py-1.5 rounded-md transition-colors @(_filterPreset == "7days" ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => SetPreset("7days")'>
+                    @onclick='() => ApplyPreset("7days")'>
                 7 ngày qua
             </button>
             <button class="px-3 py-1.5 rounded-md transition-colors @(_filterPreset == "month" ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => SetPreset("month")'>
+                    @onclick='() => ApplyPreset("month")'>
                 Tháng này
             </button>
             <button class="px-3 py-1.5 rounded-md transition-colors @(_filterPreset == "all" ? "bg-white text-primary shadow-xs" : "text-on-surface-variant hover:text-on-surface")"
-                    @onclick='() => SetPreset("all")'>
+                    @onclick='() => ApplyPreset("all")'>
                 Tất cả
             </button>
         </div>
@@ -44,6 +45,12 @@
         <button class="p-2 bg-surface-container text-on-surface hover:bg-surface-container-high rounded-lg border border-outline-variant/40 transition-colors shadow-xs"
                 @onclick="LoadData" title="Tải lại">
             <span class="material-symbols-outlined text-[18px] @(_isLoading ? "animate-spin text-primary" : "")">refresh</span>
+        </button>
+
+        <button type="button" class="flex items-center gap-1.5 px-3 py-2 bg-primary text-white rounded-lg text-xs font-bold disabled:opacity-50"
+                @onclick="ExportCsv" disabled="@(!CanExport)">
+            <span class="material-symbols-outlined text-sm">download</span>
+            Xuất CSV
         </button>
     </div>
 </div>
@@ -163,11 +170,17 @@
 
     protected override async Task OnInitializedAsync()
     {
-        SetPreset("month", triggerLoad: false);
+        SetPreset("month");
         await LoadData();
     }
 
-    private void SetPreset(string preset, bool triggerLoad = true)
+    private Task ApplyPreset(string preset)
+    {
+        SetPreset(preset);
+        return LoadData();
+    }
+
+    private void SetPreset(string preset)
     {
         _filterPreset = preset;
         var today = DateTime.Today;
@@ -191,11 +204,6 @@
                 _toDate = null;
                 break;
         }
-
-        if (triggerLoad)
-        {
-            _ = LoadData();
-        }
     }
 
     private void OnFromDateChanged(ChangeEventArgs e)
@@ -216,21 +224,57 @@
         }
     }
 
+    private (DateTime? From, DateTime? To) _appliedRange;
+    private int _loadVersion;
+    private bool CanExport => !_isLoading && (_reportData?.Items.Count > 0);
+
     private async Task LoadData()
     {
+        var version = ++_loadVersion;
+        var range = (From: _fromDate, To: _toDate);
         _isLoading = true;
         try
         {
-            _reportData = await ApiClient.GetTopMoversReportAsync(_fromDate, _toDate, 50);
+            var report = await ApiClient.GetTopMoversReportAsync(range.From, range.To, 50);
+            if (version == _loadVersion)
+            {
+                _reportData = report;
+                _appliedRange = (report.FromDate ?? range.From, report.ToDate ?? range.To);
+            }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading top movers report: {ex.Message}");
-            _reportData = new TopSellingReportDto();
+            Console.WriteLine($"Error loading report: {ex.Message}");
+            if (version == _loadVersion)
+                _reportData = new TopSellingReportDto();
         }
         finally
         {
-            _isLoading = false;
+            if (version == _loadVersion)
+                _isLoading = false;
         }
     }
+
+    private async Task ExportCsv()
+    {
+        if (!CanExport)
+            return;
+
+        var csv = new ReportCsv();
+        csv.AddRow("Hạng", "Tên món", "Danh mục", "Số lượng bán", "Doanh thu (VND)", "Đánh giá");
+        foreach (var item in _reportData!.Items)
+        {
+            csv.AddRow(item.Rank, item.ItemName, item.CategoryName, item.QuantitySold,
+                item.TotalRevenue, GetEvaluation(item.Rank));
+        }
+
+        await csv.DownloadAsync(JS, "BaoCaoMonBan", _appliedRange.From, _appliedRange.To);
+    }
+
+    private static string GetEvaluation(int rank) => rank switch
+    {
+        1 => "Bán chạy nhất",
+        2 or 3 => "Bán chạy",
+        _ => "Tốt"
+    };
 }

@@ -16,11 +16,6 @@
             <p class="text-on-surface-variant text-sm mt-1">Danh bạ nhà phân phối nguyên vật liệu, liên hệ đại diện và hợp đồng cung ứng</p>
         </div>
         <div class="flex items-center gap-2">
-            <button class="bg-surface hover:bg-surface-container border border-outline-variant/40 text-on-surface px-4 py-2.5 rounded-xl font-bold text-xs shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer" 
-                    @onclick="RestoreStandardSuppliers" title="Khôi phục/Bổ sung lại các nhà cung cấp mẫu chuẩn">
-                <span class="material-symbols-outlined text-base text-primary">restore_page</span>
-                <span>Khôi phục NCC chuẩn</span>
-            </button>
             <button class="bg-primary hover:bg-primary/90 text-on-primary px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer active:scale-95" @onclick="OpenAddForm">
                 <span class="material-symbols-outlined text-base" data-icon="add_circle">add_circle</span>
                 <span>Thêm Nhà Cung Cấp Mới</span>
@@ -55,9 +50,9 @@
         <div class="bg-surface rounded-2xl border border-outline-variant/30 p-12 text-center text-on-surface-variant flex flex-col items-center justify-center">
             <span class="material-symbols-outlined text-5xl mb-2 opacity-40">local_shipping</span>
             <p class="font-bold text-base mb-1">Không có nhà cung cấp nào trong danh sách</p>
-            <p class="text-xs mb-4">Bạn có thể tạo mới hoặc khôi phục lại các nhà cung cấp mẫu mặc định.</p>
-            <button class="bg-primary hover:bg-primary/90 text-on-primary px-4 py-2 rounded-xl font-bold text-xs shadow-xs" @onclick="RestoreStandardSuppliers">
-                Khôi phục nhà cung cấp mẫu
+            <p class="text-xs mb-4">Danh sách hiện đang trống. Hãy thêm nhà cung cấp mới để bắt đầu quản lý nhập hàng.</p>
+            <button class="bg-primary hover:bg-primary/90 text-on-primary px-4 py-2 rounded-xl font-bold text-xs shadow-xs" @onclick="OpenAddForm">
+                Thêm Nhà Cung Cấp Mới
             </button>
         </div>
     }
@@ -352,32 +347,6 @@ else
     private async Task RestoreSupplier(int id)
     {
         await ApiClient.ToggleSupplierStatusAsync(id);
-        await LoadData();
-    }
-
-    private async Task RestoreStandardSuppliers()
-    {
-        var standardList = new List<CreateSupplierRequest>
-        {
-            new CreateSupplierRequest { Name = "Công ty TNHH Thực phẩm Ý Việt", ContactPerson = "Nguyễn Văn Hùng", PhoneNumber = "0901234567", Address = "123 Quận 1, TP.HCM" },
-            new CreateSupplierRequest { Name = "Nông sản Sạch Đà Lạt", ContactPerson = "Trần Thị Mai", PhoneNumber = "0987654321", Address = "45 Phường 3, Đà Lạt" },
-            new CreateSupplierRequest { Name = "Công ty CP Sữa & Phô Mai Anchor Việt Nam", ContactPerson = "Lê Hoàng Long", PhoneNumber = "0918882233", Address = "Khu chế xuất Tân Thuận, Quận 7, TP.HCM" },
-            new CreateSupplierRequest { Name = "Nhà Phân Phối Hải Sản & Thịt Tươi Biển Đông", ContactPerson = "Phạm Văn Tuấn", PhoneNumber = "0934567890", Address = "Cảng cá Hạ Long, Quảng Ninh" }
-        };
-
-        foreach (var s in standardList)
-        {
-            var existing = _suppliers.FirstOrDefault(x => x.Name == s.Name);
-            if (existing == null)
-            {
-                await ApiClient.CreateSupplierAsync(s);
-            }
-            else if (!existing.IsActive)
-            {
-                await ApiClient.ToggleSupplierStatusAsync(existing.Id);
-            }
-        }
-
         await LoadData();
     }
 

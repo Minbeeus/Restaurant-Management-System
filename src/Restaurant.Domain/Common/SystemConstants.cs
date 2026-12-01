@@ -2,7 +2,7 @@ namespace Restaurant.Domain.Common;
 
 public static class SystemConstants
 {
-    public const int QrSubmitRateLimitSeconds = 30;
+    public const int QrSubmitRateLimitSeconds = 3;
     public const int KitchenSlaWarningMinutes = 15;
     public const int DefaultPageSize = 10;
     public const int MaxPageSize = 100;
@@ -55,5 +55,34 @@ public static class SystemConstants
     public static class HubEndpoints
     {
         public const string RestaurantHub = "hubs/restaurant";
+    }
+
+    public static class FinancialDefaults
+    {
+        public const decimal DefaultVatPercent = 8.0m;
+        public const decimal DefaultServiceChargePercent = 0.0m;
+        public const decimal DefaultVatMultiplier = 1.08m;
+        public const string CurrencySymbol = "đ";
+        public const string CurrencyCode = "VND";
+    }
+
+    public static class FileUploadLimits
+    {
+        public const long MaxImageSizeBytes = 5 * 1024 * 1024; // 5 MB
+        public static readonly string[] AllowedImageExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
+    }
+
+    public static class Timeouts
+    {
+        public const int DefaultHttpClientTimeoutSeconds = 30;
+        public const int DefaultLockoutMinutes = 15;
+        public const int MaxFailedLoginAttempts = 5;
+    }
+
+    public static class CrossPlatformDefaults
+    {
+        public const string WindowsTimeZoneId = "SE Asia Standard Time";
+        public const string IanaTimeZoneId = "Asia/Ho_Chi_Minh";
+        public static readonly TimeSpan VietnamUtcOffset = TimeSpan.FromHours(7);
     }
 }

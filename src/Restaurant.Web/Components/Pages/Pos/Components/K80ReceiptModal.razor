@@ -1,7 +1,8 @@
 @using Restaurant.Application.DTOs
 @inject IJSRuntime JS
+@inject AdminApiClient SettingsClient
 
-@if (IsOpen && OrderData != null)
+@if (IsOpen && OrderData != null && !_loadingLayout)
 {
     <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-fade-in no-print-bg">
         <div class="bg-surface rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border border-outline-variant flex flex-col max-h-[92vh]">
@@ -30,12 +31,12 @@
                 </div>
 
                 <!-- Printable Thermal Receipt Area (Strict 80mm width) -->
-                <div id="k80-receipt" class="k80-print-container bg-white text-black p-4 rounded-md shadow-md text-xs font-mono leading-tight w-[80mm] max-w-[80mm] box-border select-text">
+                <div id="k80-receipt" class="k80-print-container bg-white text-black p-4 rounded-md shadow-md text-xs font-mono leading-tight w-[80mm] max-w-[80mm] box-border select-text @(_compactReceipt ? "receipt-compact" : null)">
                     
                     <!-- Header: Restaurant Info -->
-                    <div class="text-center pb-3 border-b border-dashed border-black/40 mb-3">
+                    <div class="text-center pb-3 border-b border-dashed border-black/40 receipt-section">
                         <div class="font-extrabold text-base uppercase tracking-wider text-black">
-                            @(string.IsNullOrWhiteSpace(OrderData.RestaurantName) ? "NHÀ HÀNG PIZZA CONNER" : OrderData.RestaurantName)
+                            @(string.IsNullOrWhiteSpace(OrderData.RestaurantName) ? AppConstants.RestaurantName.ToUpper() : OrderData.RestaurantName)
                         </div>
                         @if (!string.IsNullOrWhiteSpace(OrderData.RestaurantAddress))
                         {
@@ -63,7 +64,7 @@
                     }
 
                     <!-- Order Info -->
-                    <div class="space-y-1 text-[11px] pb-2 border-b border-dashed border-black/40 mb-3 text-black">
+                    <div class="space-y-1 text-[11px] pb-2 border-b border-dashed border-black/40 receipt-section text-black">
                         <div class="flex justify-between">
                             <span class="text-gray-700">Mã đơn:</span>
                             <span class="font-bold text-black">@OrderData.OrderCode</span>
@@ -107,7 +108,7 @@
                     </div>
 
                     <!-- Items List -->
-                    <div class="space-y-2 pb-3 border-b border-dashed border-black/40 mb-3 text-[11px] text-black">
+                    <div class="space-y-2 pb-3 border-b border-dashed border-black/40 receipt-section text-[11px] text-black">
                         @if (OrderData.Items != null && OrderData.Items.Any())
                         {
                             @foreach (var item in OrderData.Items)
@@ -182,7 +183,7 @@
                     </div>
 
                     <!-- Financial Summary (Strictly backend authoritative totals) -->
-                    <div class="space-y-1.5 text-[11px] pb-3 border-b border-black mb-3 text-black">
+                    <div class="space-y-1.5 text-[11px] pb-3 border-b border-black receipt-section text-black">
                         <div class="flex justify-between">
                             <span class="text-gray-700">Tạm tính món:</span>
                             <span class="font-mono">@OrderData.SubTotal.ToString("N0") đ</span>
@@ -211,7 +212,7 @@
                     </div>
 
                     <!-- Payment Information -->
-                    <div class="space-y-1 text-[11px] pb-3 border-b border-dashed border-black/40 mb-3 text-black">
+                    <div class="space-y-1 text-[11px] pb-3 border-b border-dashed border-black/40 receipt-section text-black">
                         <div class="flex justify-between">
                             <span class="text-gray-700">Trạng thái:</span>
                             <span class="font-bold @(OrderData.IsPaid ? "text-emerald-700" : "text-amber-700")">
@@ -275,6 +276,16 @@
 
     <!-- Print Media Styling for Strict 80mm Output -->
     <style>
+        #k80-receipt .receipt-section {
+            margin-bottom: 0.75rem;
+        }
+        #k80-receipt.receipt-compact {
+            line-height: 1.15;
+        }
+        #k80-receipt.receipt-compact .receipt-section {
+            margin-bottom: 0.25rem;
+        }
+
         @@media print {
             @@page {
                 size: 80mm auto;
@@ -323,6 +334,32 @@
     [Parameter] public EventCallback<bool> IsOpenChanged { get; set; }
     [Parameter] public K80ReceiptDto? OrderData { get; set; }
 
+    private K80ReceiptDto? _layoutOrder;
+    private bool _loadingLayout;
+    private bool _compactReceipt;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var order = IsOpen ? OrderData : null;
+        if (ReferenceEquals(order, _layoutOrder))
+            return;
+
+        _layoutOrder = order;
+        if (order is null)
+        {
+            _loadingLayout = false;
+            return;
+        }
+
+        _loadingLayout = true;
+        var settings = await SettingsClient.GetSystemSettingsAsync(useDefaultsOnError: true);
+        if (ReferenceEquals(order, _layoutOrder))
+        {
+            _compactReceipt = settings.CompactReceipt;
+            _loadingLayout = false;
+        }
+    }
+
     private async Task PrintReceiptAsync()
     {
         await JS.InvokeVoidAsync("window.print");
@@ -331,6 +368,7 @@
     private async Task CloseAsync()
     {
         IsOpen = false;
+        _layoutOrder = null;
         await IsOpenChanged.InvokeAsync(false);
     }
 }

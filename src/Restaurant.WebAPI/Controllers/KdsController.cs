@@ -19,7 +19,6 @@ public class KdsController : ControllerBase
     }
 
     [HttpGet("tickets/active")]
-    [AllowAnonymous]
     public async Task<IActionResult> GetActiveTickets([FromQuery] bool includeCompleted = false, [FromQuery] int? stationId = null)
     {
         var tickets = await _kitchenService.GetActiveTicketsAsync(includeCompleted, stationId);
@@ -27,7 +26,6 @@ public class KdsController : ControllerBase
     }
 
     [HttpPatch("items/{id}/status")]
-    [AllowAnonymous]
     public async Task<IActionResult> UpdateItemStatus(int id, [FromBody] UpdateKitchenStatusRequest request)
     {
         var result = await _kitchenService.UpdateItemStatusAsync(id, request.KitchenStatus);
@@ -37,7 +35,6 @@ public class KdsController : ControllerBase
     }
 
     [HttpPost("items/{menuItemId}/sold-out")]
-    [AllowAnonymous]
     public async Task<IActionResult> ToggleSoldOut(int menuItemId)
     {
         var success = await _kitchenService.ToggleSoldOutAsync(menuItemId);

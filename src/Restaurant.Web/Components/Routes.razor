@@ -2,8 +2,23 @@
     <Router AppAssembly="typeof(Program).Assembly">
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-                <NotAuthorized>
-                    <Restaurant.Web.Components.Pages.Auth.AccessDenied />
+                <Authorizing>
+                    <div class="min-h-screen w-full flex items-center justify-center bg-slate-900 text-slate-100">
+                        <div class="flex flex-col items-center gap-3">
+                            <span class="material-symbols-outlined text-4xl text-emerald-500 animate-spin">progress_activity</span>
+                            <span class="text-sm font-semibold text-slate-300">Đang kiểm tra quyền truy cập...</span>
+                        </div>
+                    </div>
+                </Authorizing>
+                <NotAuthorized Context="authContext">
+                    @if (authContext.User.Identity?.IsAuthenticated != true)
+                    {
+                        <Restaurant.Web.Components.Pages.Auth.RedirectToLogin />
+                    }
+                    else
+                    {
+                        <Restaurant.Web.Components.Pages.Auth.AccessDenied />
+                    }
                 </NotAuthorized>
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="routeData" Selector="h1" />

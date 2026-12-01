@@ -1422,4 +1422,43 @@
   <data name="Customer_Col_AvailablePoints" xml:space="preserve">
     <value>Điểm Khả dụng</value>
   </data>
+  <data name="Customer_Search_Placeholder" xml:space="preserve"><value>Tìm theo tên hoặc số điện thoại</value></data>
+  <data name="Customer_List_Empty" xml:space="preserve"><value>Chưa có dữ liệu khách hàng</value></data>
+  <data name="Customer_Search_Empty" xml:space="preserve"><value>Không tìm thấy thành viên phù hợp</value></data>
+  <data name="Customer_Actions" xml:space="preserve"><value>Thao tác</value></data>
+  <data name="Customer_Deactivate" xml:space="preserve"><value>Ngừng hoạt động</value></data>
+  <data name="Customer_Deactivate_Confirm" xml:space="preserve"><value>Ngừng hoạt động thành viên {0} ({1})? Lịch sử đơn hàng và giao dịch điểm sẽ được giữ lại.</value></data>
+  <data name="Customer_Deactivate_Error" xml:space="preserve"><value>Không thể ngừng hoạt động thành viên. Vui lòng thử lại.</value></data>
+  <data name="Customer_Inactive_Phone" xml:space="preserve"><value>Số điện thoại thuộc thành viên đã ngừng hoạt động.</value></data>
+  <data name="Customer_Adjust_Title" xml:space="preserve"><value>Điều chỉnh điểm</value></data>
+  <data name="Customer_Adjust_Balance" xml:space="preserve"><value>Điểm khả dụng trước điều chỉnh: {0:N0}. Tổng điểm tích lũy: {1:N0}.</value></data>
+  <data name="Customer_Adjust_Reset" xml:space="preserve"><value>Đưa điểm khả dụng về 0</value></data>
+  <data name="Customer_Adjust_Amount" xml:space="preserve"><value>Số điểm cần trừ</value></data>
+  <data name="Customer_Adjust_Reason" xml:space="preserve"><value>Lý do điều chỉnh</value></data>
+  <data name="Customer_Adjust_Confirm" xml:space="preserve"><value>Xác nhận trừ điểm</value></data>
+  <data name="Customer_Adjust_Points_Error" xml:space="preserve"><value>Nhập số điểm nguyên dương không vượt quá điểm khả dụng.</value></data>
+  <data name="Customer_Adjust_Reason_Error" xml:space="preserve"><value>Nhập lý do điều chỉnh từ 1 đến 500 ký tự.</value></data>
+  <data name="Customer_Adjust_Save_Error" xml:space="preserve"><value>Không thể lưu điều chỉnh. Hãy thử gửi lại hoặc tải lại danh sách để kiểm tra số dư.</value></data>
+  <data name="Customer_Adjust_Key_Error" xml:space="preserve"><value>Mã yêu cầu điều chỉnh không hợp lệ.</value></data>
+  <data name="Customer_Adjust_Repeat_Error" xml:space="preserve"><value>Mã yêu cầu đã được dùng cho một điều chỉnh khác.</value></data>
+  <data name="Customer_Clear_Search" xml:space="preserve"><value>Xóa bộ lọc</value></data>
+  <data name="Customer_Status" xml:space="preserve"><value>Trạng thái</value></data>
+  <data name="Customer_Active" xml:space="preserve"><value>Đang hoạt động</value></data>
+  <data name="Customer_Inactive" xml:space="preserve"><value>Đã ngừng hoạt động</value></data>
+  <data name="Customer_Not_Active" xml:space="preserve"><value>Thành viên không tồn tại hoặc đã ngừng hoạt động.</value></data>
+  <data name="Customer_Reactivate" xml:space="preserve"><value>Kích hoạt lại</value></data>
+  <data name="Customer_Reactivate_Confirm" xml:space="preserve"><value>Kích hoạt lại thành viên {0} ({1})?</value></data>
+  <data name="Customer_Reactivate_Error" xml:space="preserve"><value>Không thể kích hoạt lại thành viên. Vui lòng thử lại.</value></data>
+  <data name="Customer_Points_History" xml:space="preserve"><value>Lịch sử điểm</value></data>
+  <data name="Customer_History_Empty" xml:space="preserve"><value>Chưa có giao dịch điểm.</value></data>
+  <data name="Customer_History_Error" xml:space="preserve"><value>Không tải được lịch sử điểm.</value></data>
+  <data name="Customer_History_Actor" xml:space="preserve"><value>Người thực hiện: #{0}</value></data>
+  <data name="Customer_History_Order" xml:space="preserve"><value>Đơn hàng: #{0}</value></data>
+  <data name="Customer_History_Earn" xml:space="preserve"><value>Tích điểm</value></data>
+  <data name="Customer_History_Redeem" xml:space="preserve"><value>Đổi điểm</value></data>
+  <data name="Customer_History_Reversal" xml:space="preserve"><value>Hoàn tác điểm</value></data>
+  <data name="Customer_Reload" xml:space="preserve"><value>Tải lại danh sách</value></data>
+  <data name="Customer_Adjust_After" xml:space="preserve"><value>Điểm khả dụng sau điều chỉnh: {0:N0}.</value></data>
+  <data name="Customer_Adjust_Conflict" xml:space="preserve"><value>Số dư hoặc trạng thái đã thay đổi. Hãy tải lại danh sách và kiểm tra trước khi xác nhận lại.</value></data>
+  <data name="Customer_Adjust_Actor_Error" xml:space="preserve"><value>Không xác định được quản trị viên thực hiện điều chỉnh.</value></data>
 </root>

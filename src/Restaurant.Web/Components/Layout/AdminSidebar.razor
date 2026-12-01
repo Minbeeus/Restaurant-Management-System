@@ -5,9 +5,9 @@
     <div class="p-6">
         <!-- Brand Logo Header -->
         <div class="flex items-center gap-3.5 mb-8 pb-4 border-b border-slate-800">
-            <img src="/logo_icon.png" alt="Pizza Conner Logo" class="w-10 h-10 rounded-full bg-white object-contain p-1 shadow-md border border-slate-700" onerror="this.src='https://via.placeholder.com/40'" />
+            <img src="/logo_icon.png" alt="Pizza Conner Logo" class="w-10 h-10 rounded-full bg-white object-contain p-1 shadow-md border border-slate-700" onerror="this.style.display='none'" />
             <div>
-                <h1 class="font-headline-sm text-base text-white font-black m-0 tracking-tight leading-tight">Pizza Conner</h1>
+                <h1 class="font-headline-sm text-base text-white font-black m-0 tracking-tight leading-tight">@AppConstants.RestaurantName</h1>
                 <p class="text-emerald-400 text-[11px] font-bold tracking-wide mt-0.5">BOH Administration</p>
             </div>
         </div>
@@ -54,14 +54,14 @@
                         <button type="button" class="flex items-center justify-between py-2.5 px-3.5 text-slate-300 hover:bg-slate-800 hover:text-white transition-all cursor-pointer w-full text-left rounded-xl font-medium" @onclick="ToggleOperationsGroup">
                             <div class="flex items-center gap-3">
                                 <span class="material-symbols-outlined text-emerald-400" data-icon="room_service">room_service</span>
-                                <span>Hoạt Động (Operations)</span>
+                                <span>Hoạt Động & Sơ Đồ Bàn</span>
                             </div>
                             <span class="material-symbols-outlined text-sm text-slate-400 transition-transform duration-200 @(_isOperationsOpen ? "rotate-180 text-white" : "")" data-icon="expand_more">expand_more</span>
                         </button>
                         @if (_isOperationsOpen)
                         {
                             <div class="flex flex-col gap-1 pl-4 ml-6 border-l-2 border-emerald-500/40 py-1 transition-all my-1">
-                                <NavLink class="py-1.5 px-3 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors font-medium" href="/admin/orders" Match="NavLinkMatch.Prefix" ActiveClass="bg-emerald-600 text-white font-bold shadow-xs">Lịch Sử Đơn Hàng</NavLink>
+                                <NavLink class="py-1.5 px-3 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors font-medium" href="/admin/orders" Match="NavLinkMatch.Prefix" ActiveClass="bg-emerald-600 text-white font-bold shadow-xs">@L["Order_History_Title"]</NavLink>
                                 <NavLink class="py-1.5 px-3 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors font-medium" href="/admin/areas" Match="NavLinkMatch.Prefix" ActiveClass="bg-emerald-600 text-white font-bold shadow-xs">@L["Sidebar_Areas"]</NavLink>
                                 <NavLink class="py-1.5 px-3 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors font-medium" href="/admin/tables" Match="NavLinkMatch.Prefix" ActiveClass="bg-emerald-600 text-white font-bold shadow-xs">@L["Sidebar_Tables"]</NavLink>
                                 <NavLink class="py-1.5 px-3 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors font-medium" href="/admin/shifts" Match="NavLinkMatch.Prefix" ActiveClass="bg-emerald-600 text-white font-bold shadow-xs">Quản Lý Ca Làm Việc</NavLink>
@@ -230,7 +230,7 @@
                 ? uri.AbsolutePath.ToLowerInvariant()
                 : url.ToLowerInvariant();
 
-            _isMenuOpen = path.StartsWith("/admin/menu") || path.StartsWith("/admin/categories") || path.StartsWith("/admin/modifiers");
+            _isMenuOpen = path.StartsWith("/admin/menu") || path.StartsWith("/admin/categories") || path.StartsWith("/admin/modifiers") || path.StartsWith("/admin/menu-items") || path.StartsWith("/admin/recipes");
             _isOperationsOpen = path.StartsWith("/admin/orders") || path.StartsWith("/admin/areas") || path.StartsWith("/admin/tables") || path.StartsWith("/admin/shifts");
             _isInventoryOpen = path.StartsWith("/admin/materials") || path.StartsWith("/admin/recipes") || path.StartsWith("/admin/suppliers") || path.StartsWith("/admin/goods-receipts") || path.StartsWith("/admin/stocktakes");
             _isReportOpen = path.StartsWith("/admin/reports");

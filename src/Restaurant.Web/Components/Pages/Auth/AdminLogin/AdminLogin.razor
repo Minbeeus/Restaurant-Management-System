@@ -1,4 +1,5 @@
 @page "/admin/login"
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 @rendermode InteractiveServer
 @layout Restaurant.Web.Components.Layout.EmptyLayout
 @using Restaurant.Web.Services
@@ -100,16 +101,9 @@
     protected bool IsLoading { get; set; }
     protected string? ErrorMessage { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        if (AuthStateTask != null)
-        {
-            var authState = await AuthStateTask;
-            if (authState.User.Identity?.IsAuthenticated == true && (authState.User.IsInRole("Admin") || authState.User.IsInRole("Manager")))
-            {
-                NavigationManager.NavigateTo("/admin/dashboard");
-            }
-        }
+        return Task.CompletedTask;
     }
     
     protected string PasswordInputType { get; set; } = "password";

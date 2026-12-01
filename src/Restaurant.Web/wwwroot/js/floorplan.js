@@ -8,15 +8,18 @@ window.floorplan = {
     _bound: false,
     scale: 1,
     _resizeObserver: null,
+    _posResizeObserver: null,
 
-    updateScale: function () {
-        const container = document.getElementById('floorplan-container');
-        const scaler = document.getElementById('floorplan-scaler');
+    updateScale: function (containerId, scalerId) {
+        const cId = containerId || 'floorplan-container';
+        const sId = scalerId || 'floorplan-scaler';
+        const container = document.getElementById(cId);
+        const scaler = document.getElementById(sId);
         if (!container || !scaler) return;
 
         // Container visible bounds minus padding
-        const padX = 16;
-        const padY = 16;
+        const padX = 8;
+        const padY = 8;
         const availW = Math.max(100, container.clientWidth - padX);
         const availH = Math.max(100, container.clientHeight - padY);
 
@@ -24,6 +27,34 @@ window.floorplan = {
         const scale = Math.min(availW / 1240, availH / 720);
         this.scale = scale;
         scaler.style.transform = `scale(${scale})`;
+    },
+
+    initPosScaler: function (containerId, scalerId) {
+        const cId = containerId || 'pos-floorplan-container';
+        const sId = scalerId || 'pos-floorplan-scaler';
+        const container = document.getElementById(cId);
+        const scaler = document.getElementById(sId);
+        if (!container || !scaler) return;
+
+        const doScale = () => {
+            const padX = 8;
+            const padY = 8;
+            const availW = Math.max(100, container.clientWidth - padX);
+            const availH = Math.max(100, container.clientHeight - padY);
+            const scale = Math.min(availW / 1240, availH / 720);
+            scaler.style.transform = `scale(${scale})`;
+        };
+
+        doScale();
+
+        if (window.ResizeObserver) {
+            if (this._posResizeObserver) {
+                this._posResizeObserver.disconnect();
+            }
+            this._posResizeObserver = new ResizeObserver(() => doScale());
+            this._posResizeObserver.observe(container);
+        }
+        window.addEventListener('resize', doScale);
     },
 
     init: function (dotNetReference, tablesData) {
@@ -111,38 +142,57 @@ window.floorplan = {
         target.setPointerCapture(e.pointerId);
         target.classList.add('dragging');
 
-        // Bounding rect của canvas và hệ số scale
+        // Bounding rect của canvas và hệ số scale trực tiếp từ kích thước thực tế
         const canvasRect = canvas.getBoundingClientRect();
-        const scale = this.scale || (canvasRect.width / 1240) || 1;
+        const scaleX = canvasRect.width > 0 ? (canvasRect.width / 1240) : (this.scale || 1);
+        const scaleY = canvasRect.height > 0 ? (canvasRect.height / 720) : (this.scale || 1);
         
-        // Tọa độ click tương đối với canvas trong hệ tọa độ chuẩn 1240x720
-        const clickX = (e.clientX - canvasRect.left) / scale;
-        const clickY = (e.clientY - canvasRect.top) / scale;
+        // Đọc vị trí thực tế hiện tại của element trên canvas để tránh lệch nếu dữ liệu ban đầu chưa đồng bộ
+        let currentX = this.activeTable.positionX;
+        let currentY = this.activeTable.positionY;
+        const styleTransform = target.style.transform;
+        if (styleTransform) {
+            const match = styleTransform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/);
+            if (match) {
+                currentX = parseFloat(match[1]);
+                currentY = parseFloat(match[2]);
+            }
+        }
+        this.activeTable.positionX = currentX;
+        this.activeTable.positionY = currentY;
 
-        this.offsetX = clickX - this.activeTable.positionX;
-        this.offsetY = clickY - this.activeTable.positionY;
+        // Tọa độ click tương đối với canvas trong hệ tọa độ chuẩn 1240x720
+        const clickX = (e.clientX - canvasRect.left) / scaleX;
+        const clickY = (e.clientY - canvasRect.top) / scaleY;
+
+        this.offsetX = clickX - currentX;
+        this.offsetY = clickY - currentY;
     },
 
     onPointerMove: function (e) {
         if (!this.activeTable) return;
 
         const canvas = document.getElementById('floorplan-canvas');
+        if (!canvas) return;
         const canvasRect = canvas.getBoundingClientRect();
-        const scale = this.scale || (canvasRect.width / 1240) || 1;
+        const scaleX = canvasRect.width > 0 ? (canvasRect.width / 1240) : (this.scale || 1);
+        const scaleY = canvasRect.height > 0 ? (canvasRect.height / 720) : (this.scale || 1);
         
-        // Tọa độ chuột mới tương đối với canvas trong hệ tọa độ chuẩn
-        let newX = (e.clientX - canvasRect.left) / scale - this.offsetX;
-        let newY = (e.clientY - canvasRect.top) / scale - this.offsetY;
+        // Tọa độ chuột mới tương đối với canvas trong hệ tọa độ chuẩn 1240x720
+        let newX = (e.clientX - canvasRect.left) / scaleX - this.offsetX;
+        let newY = (e.clientY - canvasRect.top) / scaleY - this.offsetY;
 
         // Snap to grid
         newX = Math.round(newX / this.gridSize) * this.gridSize;
         newY = Math.round(newY / this.gridSize) * this.gridSize;
 
         // Boundary Check (trong hệ tọa độ 1240 x 720)
+        const tableW = this.activeTable.width || 80;
+        const tableH = this.activeTable.height || 80;
         if (newX < 0) newX = 0;
         if (newY < 0) newY = 0;
-        if (newX + this.activeTable.width > 1240) newX = 1240 - this.activeTable.width;
-        if (newY + this.activeTable.height > 720) newY = 720 - this.activeTable.height;
+        if (newX + tableW > 1240) newX = 1240 - tableW;
+        if (newY + tableH > 720) newY = 720 - tableH;
 
         this.activeTable.positionX = newX;
         this.activeTable.positionY = newY;

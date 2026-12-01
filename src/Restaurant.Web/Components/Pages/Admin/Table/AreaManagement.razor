@@ -21,61 +21,63 @@
 else
 {
     <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/30 overflow-hidden">
-        <table class="w-full text-left border-collapse">
-            <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold">
-                <tr>
-                    <th class="p-4 font-semibold text-center w-16">@L["Area_Header_ID"]</th>
-                    <th class="p-4 font-semibold">@L["Area_Header_Name"]</th>
-                    <th class="p-4 font-semibold text-center w-32">@L["Area_Header_TableCount"]</th>
-                    <th class="p-4 font-semibold text-center w-24">@L["Area_Header_Sort"]</th>
-                    <th class="p-4 font-semibold text-center w-32">@L["Area_Header_Status"]</th>
-                    <th class="p-4 font-semibold text-center w-32">@L["Area_Header_Actions"]</th>
-                </tr>
-            </thead>
-            <tbody>
-                @if (!_areas.Any())
-                {
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-container-low border-b border-outline-variant/30 text-on-surface-variant font-label-bold">
                     <tr>
-                        <td colspan="6" class="p-8 text-center text-on-surface-variant">@L["Area_No_Data"]</td>
+                        <th class="p-4 font-semibold text-center w-16 whitespace-nowrap">@L["Area_Header_ID"]</th>
+                        <th class="p-4 font-semibold whitespace-nowrap">@L["Area_Header_Name"]</th>
+                        <th class="p-4 font-semibold text-center w-32 whitespace-nowrap">@L["Area_Header_TableCount"]</th>
+                        <th class="p-4 font-semibold text-center w-24 whitespace-nowrap">@L["Area_Header_Sort"]</th>
+                        <th class="p-4 font-semibold text-center w-32 whitespace-nowrap">@L["Area_Header_Status"]</th>
+                        <th class="p-4 font-semibold text-center w-32 whitespace-nowrap">@L["Area_Header_Actions"]</th>
                     </tr>
-                }
-                @foreach (var area in _areas)
-                {
-                    <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
-                        <td class="p-4 text-center text-on-surface-variant">#@area.Id</td>
-                        <td class="p-4 font-label-bold text-on-background text-base">
-                            <div>@area.DisplayName</div>
-                            @if (!string.IsNullOrEmpty(area.NameEn) && System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "en")
-                            {
-                                <div class="text-xs text-on-surface-variant/70 italic">EN: @area.NameEn</div>
-                            }
-                        </td>
-                        <td class="p-4 text-center">
-                            <span class="px-2 py-1 bg-surface-container rounded text-sm font-bold text-primary">@area.TableCount @L["Area_Tables_Unit"]</span>
-                        </td>
-                        <td class="p-4 text-center">@area.SortOrder</td>
-                        <td class="p-4 text-center">
-                            @if (area.IsActive)
-                            {
-                                <span class="px-2 py-1 bg-success-green/10 text-success-green rounded text-xs font-bold border border-success-green/20">@L["Category_Active"]</span>
-                            }
-                            else
-                            {
-                                <span class="px-2 py-1 bg-on-surface-variant/10 text-on-surface-variant rounded text-xs font-bold border border-on-surface-variant/20">@L["Category_Inactive"]</span>
-                            }
-                        </td>
-                        <td class="p-4 text-center space-x-1">
-                            <button class="text-primary hover:bg-primary-container p-2 rounded-full transition-colors" title="@L["Common_Edit"]" @onclick="() => OpenEditModal(area)">
-                                <span class="material-symbols-outlined text-sm" data-icon="edit">edit</span>
-                            </button>
-                            <button class="text-error hover:bg-error-container p-2 rounded-full transition-colors" title="@L["Common_Delete"]" @onclick="() => ConfirmDelete(area)">
-                                <span class="material-symbols-outlined text-sm" data-icon="delete">delete</span>
-                            </button>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @if (!_areas.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="p-8 text-center text-on-surface-variant">@L["Area_No_Data"]</td>
+                        </tr>
+                    }
+                    @foreach (var area in _areas)
+                    {
+                        <tr class="border-b border-outline-variant/20 last:border-0 hover:bg-surface-low/50 transition-colors">
+                            <td class="p-4 text-center text-on-surface-variant whitespace-nowrap">#@area.Id</td>
+                            <td class="p-4 font-label-bold text-on-background text-base whitespace-nowrap">
+                                <div>@area.DisplayName</div>
+                                @if (!string.IsNullOrEmpty(area.NameEn) && System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName != "en")
+                                {
+                                    <div class="text-xs text-on-surface-variant/70 italic">EN: @area.NameEn</div>
+                                }
+                            </td>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                <span class="px-2 py-1 bg-surface-container rounded text-sm font-bold text-primary">@area.TableCount @L["Area_Tables_Unit"]</span>
+                            </td>
+                            <td class="p-4 text-center whitespace-nowrap">@area.SortOrder</td>
+                            <td class="p-4 text-center whitespace-nowrap">
+                                @if (area.IsActive)
+                                {
+                                    <span class="px-2 py-1 bg-success-green/10 text-success-green rounded text-xs font-bold border border-success-green/20">@L["Category_Active"]</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2 py-1 bg-on-surface-variant/10 text-on-surface-variant rounded text-xs font-bold border border-on-surface-variant/20">@L["Category_Inactive"]</span>
+                                }
+                            </td>
+                            <td class="p-4 text-center space-x-1 whitespace-nowrap">
+                                <button class="text-primary hover:bg-primary-container p-2 rounded-full transition-colors inline-flex items-center justify-center" title="@L["Common_Edit"]" @onclick="() => OpenEditModal(area)">
+                                    <span class="material-symbols-outlined text-sm" data-icon="edit">edit</span>
+                                </button>
+                                <button class="text-error hover:bg-error-container p-2 rounded-full transition-colors inline-flex items-center justify-center" title="@L["Common_Delete"]" @onclick="() => ConfirmDelete(area)">
+                                    <span class="material-symbols-outlined text-sm" data-icon="delete">delete</span>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 }
 

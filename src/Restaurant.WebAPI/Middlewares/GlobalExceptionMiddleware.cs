@@ -26,6 +26,11 @@ public class GlobalExceptionMiddleware
             _logger.LogWarning(ex, "Concurrency conflict occurred.");
             await HandleExceptionAsync(context, HttpStatusCode.Conflict, "CONCURRENCY_CONFLICT", "Dữ liệu đã bị thay đổi bởi thao tác khác, vui lòng tải lại trang và thử lại.");
         }
+        catch (DbUpdateException ex)
+        {
+            _logger.LogError(ex, "Database update error occurred.");
+            await HandleExceptionAsync(context, HttpStatusCode.BadRequest, "DATABASE_ERROR", "Thao tác cơ sở dữ liệu không thành công, vui lòng kiểm tra lại tính hợp lệ của dữ liệu.");
+        }
         catch (InvalidOperationException ex)
         {
             _logger.LogWarning(ex, "Invalid operation occurred.");

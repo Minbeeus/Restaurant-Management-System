@@ -1,0 +1,119 @@
+@using Restaurant.Application.DTOs
+@inject AdminApiClient ApiClient
+
+<AppModal IsOpen="true" IsOpenChanged="CloseAsync" Title="@L["Customer_Adjust_Title"].Value"
+          Subtitle="@Customer.FullName">
+    <ChildContent>
+        <p>@L["Customer_Adjust_Balance", Customer.AvailablePoints, Customer.TotalPoints]</p>
+        <AppCheckbox Label="@L["Customer_Adjust_Reset"].Value" @bind-Value="_resetAvailable"
+                     IsDisabled="_isSaving" />
+        @if (!_resetAvailable)
+        {
+            <AppInput InputId="customer-points-amount" Type="number"
+                      Label="@L["Customer_Adjust_Amount"].Value" @bind-Value="_amount"
+                      IsDisabled="_isSaving" Required="true" />
+        }
+        @if (PointsToDeduct > 0 && PointsToDeduct <= Customer.AvailablePoints)
+        {
+            <p>@L["Customer_Adjust_After", Customer.AvailablePoints - PointsToDeduct]</p>
+        }
+        <AppTextarea InputId="customer-points-reason" Label="@L["Customer_Adjust_Reason"].Value" @bind-Value="_reason"
+                     IsDisabled="_isSaving" Required="true" />
+        @if (_errorKey is not null)
+        {
+            <p role="alert">@L[_errorKey]</p>
+        }
+    </ChildContent>
+    <FooterButtons>
+        <AppButton Variant="Secondary" Disabled="_isSaving" OnClick="@(() => CloseAsync(false))">
+            @L["Common_Cancel"]
+        </AppButton>
+        @if (_balanceChanged)
+        {
+            <AppButton Variant="Primary" OnClick="@(() => OnReload.InvokeAsync())">@L["Customer_Reload"]</AppButton>
+        }
+        else
+        {
+            <AppButton Variant="Danger" IsLoading="_isSaving" OnClick="SaveAsync">
+                @L["Customer_Adjust_Confirm"]
+            </AppButton>
+        }
+    </FooterButtons>
+</AppModal>
+
+@code {
+    [Parameter, EditorRequired] public CustomerDto Customer { get; set; } = default!;
+    [Parameter] public EventCallback<CustomerDto> OnAdjusted { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnReload { get; set; }
+
+    private string _amount = string.Empty;
+    private string _reason = string.Empty;
+    private bool _resetAvailable;
+    private bool _balanceChanged;
+    private bool _isSaving;
+    private string? _errorKey;
+    private Guid _operationId;
+    private CustomerPointsAdjustmentRequest? _previousRequest;
+    private int PointsToDeduct => _resetAvailable ? Customer.AvailablePoints
+        : int.TryParse(_amount, out var amount) ? amount : 0;
+
+    private Task CloseAsync(bool isOpen)
+    {
+        return !isOpen && !_isSaving ? OnClose.InvokeAsync() : Task.CompletedTask;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_isSaving || _balanceChanged)
+        {
+            return;
+        }
+
+        var points = PointsToDeduct;
+        if (points <= 0 || points > Customer.AvailablePoints)
+        {
+            _errorKey = "Customer_Adjust_Points_Error";
+            return;
+        }
+
+        var reason = _reason.Trim();
+        if (reason.Length == 0 || reason.Length > CustomerPointsAdjustmentRequest.MAX_REASON_LENGTH)
+        {
+            _errorKey = "Customer_Adjust_Reason_Error";
+            return;
+        }
+
+        var adjustment = new CustomerPointsAdjustmentRequest(_resetAvailable ? null : points, Customer.AvailablePoints, reason);
+        if (adjustment != _previousRequest)
+        {
+            _operationId = Guid.NewGuid();
+            _previousRequest = adjustment;
+        }
+
+        _isSaving = true;
+        _errorKey = null;
+        try
+        {
+            var updated = await ApiClient.AdjustCustomerPointsAsync(Customer.Id, adjustment, _operationId);
+            await OnAdjusted.InvokeAsync(updated);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Conflict or System.Net.HttpStatusCode.NotFound)
+        {
+            _balanceChanged = true;
+            _errorKey = "Customer_Adjust_Conflict";
+        }
+        catch (HttpRequestException)
+        {
+            _errorKey = "Customer_Adjust_Save_Error";
+        }
+        catch (TaskCanceledException)
+        {
+            _errorKey = "Customer_Adjust_Save_Error";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+}

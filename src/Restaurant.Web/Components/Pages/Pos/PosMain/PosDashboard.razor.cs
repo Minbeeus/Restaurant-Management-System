@@ -33,7 +33,7 @@ public partial class PosDashboard : IAsyncDisposable
 
         // Setup SignalR live connection
         _hubConnection = new HubConnectionBuilder()
-            .WithUrl(Endpoints.GetHubUrl())
+            .WithUrl(Endpoints.GetHubUrl("pos"))
             .WithAutomaticReconnect()
             .Build();
 

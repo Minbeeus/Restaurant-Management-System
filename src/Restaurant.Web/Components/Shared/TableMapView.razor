@@ -1,0 +1,167 @@
+@using Restaurant.Web.Constants
+@using Restaurant.Web.Components.Shared
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div id="@ContainerId"
+     class="flex-1 w-full h-full bg-surface-container-lowest rounded-xl shadow-inner border border-outline-variant/30 overflow-hidden relative flex items-center justify-center min-h-0 select-none p-1.5"
+     @onclick="HandleBackgroundClick">
+
+    @if (IsEditMode)
+    {
+        <div class="absolute top-2.5 left-2.5 bg-surface/90 backdrop-blur-md px-3 py-1.5 rounded-lg shadow-sm text-xs font-bold text-on-surface z-30 flex items-center gap-2 border border-outline-variant/40">
+            <span class="w-2.5 h-2.5 rounded-full bg-primary animate-pulse"></span>
+            <span>Chế độ chỉnh sửa sơ đồ (Kéo thả bàn để thay đổi vị trí)</span>
+            @if (HasCollision)
+            {
+                <span class="text-error font-extrabold ml-1.5 flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">warning</span>
+                    Trùng vị trí bàn!
+                </span>
+            }
+        </div>
+    }
+
+    <!-- Scaler element: exact 1240x720 base dimensions, scaled dynamically to 100% of container -->
+    <div id="@ScalerId"
+         class="relative origin-center shrink-0 transition-transform duration-75"
+         style="width: @(AppConstants.MapCanvasWidth)px; height: @(AppConstants.MapCanvasHeight)px;">
+
+        <div id="@CanvasId"
+             class="relative w-[1240px] h-[720px] touch-none @(IsEditMode ? "edit-mode bg-grid-pattern" : "bg-grid-pattern-light")">
+
+            @if (ShowBackground)
+            {
+                var bg = !string.IsNullOrEmpty(BackgroundUrl) ? BackgroundUrl : "images/restaurant_floorplan.svg";
+                <img src="@bg"
+                     alt="Sơ đồ mặt bằng quán"
+                     class="absolute left-0 top-0 pointer-events-none select-none transition-opacity duration-300"
+                     style="width: 1240px; height: 720px; z-index: 1; opacity: 0.9;" />
+            }
+
+            @foreach (var table in FilteredTables)
+            {
+                var isSelected = SelectedTableId.HasValue && SelectedTableId.Value == table.Id;
+                var (posX, posY, width, height) = table.GetCoordinates();
+                var shapeClass = AppConstants.TableDisplay.GetShapeClass(table.Shape);
+                var statusClass = AppConstants.TableDisplay.GetStatusBadgeClass(table.Status, table.IsActive);
+
+                <div class="table-element absolute select-none flex flex-col items-center justify-center cursor-pointer transition-all @shapeClass @statusClass @(isSelected ? "ring-4 ring-primary ring-offset-2 z-20 scale-[1.04] shadow-md" : (IsEditMode ? "hover:ring-2 hover:ring-primary shadow-sm active:scale-95 z-20" : "hover:scale-[1.03] hover:shadow-md shadow-2xs z-10"))"
+                     data-id="@table.Id"
+                     style="left: 0; top: 0; transform: translate(@(posX)px, @(posY)px); width: @(width)px; height: @(height)px;"
+                     @onclick="() => HandleTableClick(table)"
+                     @onclick:stopPropagation="true"
+                     @ondblclick="() => HandleTableDoubleClick(table)"
+                     title="@($"{table.Name} ({table.Capacity} chỗ) - {AppConstants.TableDisplay.GetStatusText(table.Status)}")">
+
+                    <!-- Table Name -->
+                    <span class="font-black text-on-background pointer-events-none @(width < 55 ? "text-[11px]" : "text-xs") leading-none tracking-tight">
+                        @table.Name
+                    </span>
+
+                    <!-- Area Tag (when viewing all areas) -->
+                    @if (SelectedAreaId == 0 && !string.IsNullOrEmpty(table.AreaName))
+                    {
+                        <span class="text-[8px] font-bold text-primary/85 pointer-events-none mt-0.5 leading-none truncate max-w-[90%]">
+                            @table.AreaName
+                        </span>
+                    }
+
+                    <!-- Total Amount or Capacity badge -->
+                    @if (CustomBadgeTemplate != null)
+                    {
+                        @CustomBadgeTemplate(table)
+                    }
+                    else if (table.Status != 0 && table.TotalAmount > 0)
+                    {
+                        <span class="text-[9px] font-extrabold text-emerald-700 font-mono pointer-events-none mt-0.5 leading-none">
+                            @(table.TotalAmount >= 1000000 ? $"{(table.TotalAmount / 1000000m):0.#}M" : $"{(table.TotalAmount / 1000m):0}k")
+                        </span>
+                    }
+                    else if (width >= 48 && height >= 45)
+                    {
+                        <span class="text-[9px] font-medium text-on-surface-variant pointer-events-none mt-0.5 leading-none">
+                            @table.Capacity chỗ
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public List<TableMapItem> Tables { get; set; } = new();
+    [Parameter] public int SelectedAreaId { get; set; } = 0;
+    [Parameter] public int? SelectedTableId { get; set; }
+    [Parameter] public bool IsEditMode { get; set; } = false;
+    [Parameter] public bool IsPosMode { get; set; } = false;
+    [Parameter] public bool ShowBackground { get; set; } = true;
+    [Parameter] public string? BackgroundUrl { get; set; }
+    [Parameter] public bool HasCollision { get; set; } = false;
+
+    [Parameter] public string ContainerId { get; set; } = "floorplan-container";
+    [Parameter] public string ScalerId { get; set; } = "floorplan-scaler";
+    [Parameter] public string CanvasId { get; set; } = "floorplan-canvas";
+
+    [Parameter] public EventCallback<TableMapItem> OnTableClick { get; set; }
+    [Parameter] public EventCallback<TableMapItem> OnTableDoubleClick { get; set; }
+    [Parameter] public EventCallback OnBackgroundClick { get; set; }
+    [Parameter] public RenderFragment<TableMapItem>? CustomBadgeTemplate { get; set; }
+
+    private IEnumerable<TableMapItem> FilteredTables =>
+        SelectedAreaId == 0 ? Tables : Tables.Where(t => t.AreaId == SelectedAreaId);
+
+    private async Task HandleTableClick(TableMapItem table)
+    {
+        if (OnTableClick.HasDelegate)
+        {
+            await OnTableClick.InvokeAsync(table);
+        }
+    }
+
+    private async Task HandleTableDoubleClick(TableMapItem table)
+    {
+        if (OnTableDoubleClick.HasDelegate)
+        {
+            await OnTableDoubleClick.InvokeAsync(table);
+        }
+    }
+
+    private async Task HandleBackgroundClick()
+    {
+        if (OnBackgroundClick.HasDelegate)
+        {
+            await OnBackgroundClick.InvokeAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("floorplan.initPosScaler", ContainerId, ScalerId);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[TableMapView] Scaler init warning: {ex.Message}");
+            }
+        }
+    }
+
+    public async Task RefreshScaleAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("floorplan.updateScale", ContainerId, ScalerId);
+        }
+        catch { }
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        return ValueTask.CompletedTask;
+    }
+}

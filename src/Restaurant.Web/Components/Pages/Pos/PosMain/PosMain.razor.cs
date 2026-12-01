@@ -120,6 +120,7 @@ public partial class PosMain : IAsyncDisposable
     protected bool ShowDiscountModal { get; set; } = false;
     protected bool ShowCancelOrderModal { get; set; } = false;
     protected bool ShowEmptyOrderCancelModal { get; set; } = false;
+    protected bool ShowPaymentModalState { get; set; } = false;
     protected int TableInitialStatus { get; set; } = 0;
     
     protected bool ShowVoidItemModal { get; set; } = false;
@@ -288,7 +289,7 @@ public partial class PosMain : IAsyncDisposable
 
         // Hub Connection setup
         _hubConnection = new HubConnectionBuilder()
-            .WithUrl(Endpoints.GetHubUrl())
+            .WithUrl(Endpoints.GetHubUrl("pos"))
             .WithAutomaticReconnect()
             .Build();
 
@@ -337,7 +338,10 @@ public partial class PosMain : IAsyncDisposable
                                 {
                                     SelectedMember = await Http.GetFromJsonAsync<CustomerDto>($"api/v1/customers/by-phone/{activeOrder.CustomerPhone}");
                                 }
-                                catch { }
+                                catch (Exception exMember)
+                                {
+                                    Console.WriteLine($"Could not fetch customer by phone: {exMember.Message}");
+                                }
                             }
                             if (activeOrder.DiscountAmount > 0)
                             {
@@ -352,7 +356,10 @@ public partial class PosMain : IAsyncDisposable
                         {
                             await Http.PostAsync($"api/v1/pos/tables/{parsedTableId}/occupy", null);
                         }
-                        catch { }
+                        catch (Exception exOccupy)
+                        {
+                            Console.WriteLine($"Could not occupy table {parsedTableId}: {exOccupy.Message}");
+                        }
                     }
                 }
             }
@@ -1028,11 +1035,15 @@ public partial class PosMain : IAsyncDisposable
         ShowVoidItemModal = true;
     }
 
-    protected void HandleVoidCompleted((bool Success, string Reason, string ManagerPin) voidArgs)
+    protected async Task HandleVoidCompleted((bool Success, string Reason, string ManagerPin) voidArgs)
     {
         if (voidArgs.Success && VoidingItem != null)
         {
-            _ = ShowToastAsync($"Đã gửi yêu cầu hủy món '{VoidingItem.Name}' tới Trung tâm phê duyệt!");
+            await ShowToastAsync($"Đã xác thực mã PIN Quản lý & gửi yêu cầu hủy món '{VoidingItem.Name}' vào Trung tâm phê duyệt thành công!");
+            // Surface-level void at POS: remove item from current CartItems
+            CartItems.RemoveAll(i => (VoidingItem.OrderItemId > 0 && i.OrderItemId == VoidingItem.OrderItemId) 
+                                  || (!string.IsNullOrEmpty(VoidingItem.Id) && i.Id == VoidingItem.Id));
+            StateHasChanged();
         }
         VoidingItem = null;
     }
@@ -1175,7 +1186,7 @@ public partial class PosMain : IAsyncDisposable
     {
         try
         {
-            _ = ShowToastAsync("Đã gửi yêu cầu hủy đơn tới Trung tâm phê duyệt!");
+            _ = ShowToastAsync("Đã xác thực mã PIN Quản lý & gửi yêu cầu hủy đơn vào Trung tâm phê duyệt thành công!");
             await Task.Delay(1000);
             HandleHeaderBackNav();
         }
@@ -1241,6 +1252,68 @@ public partial class PosMain : IAsyncDisposable
         finally
         {
             IsProcessing = false;
+        }
+    }
+
+    protected async Task HandleQuickPayAsync()
+    {
+        if (IsProcessing) return;
+
+        if (!IsShiftOpen)
+        {
+            _ = ShowToastAsync("Chưa mở ca làm việc! Vui lòng mở ca thu ngân trước khi thanh toán.");
+            Navigation.NavigateTo("/pos/cashier-tools");
+            return;
+        }
+
+        if (CartItems == null || !CartItems.Any())
+        {
+            _ = ShowToastAsync("Giỏ hàng đang trống! Vui lòng chọn món trước khi thanh toán.");
+            return;
+        }
+
+        var unconfigured = CartItems.FirstOrDefault(i => i.NeedsConfiguration);
+        if (unconfigured != null)
+        {
+            _ = ShowToastAsync($"Món '{unconfigured.Name}' chưa hoàn tất cấu hình tùy chọn bắt buộc. Vui lòng chỉnh sửa trước khi thanh toán!");
+            return;
+        }
+
+        IsProcessing = true;
+        try
+        {
+            if (CartItems.Any(i => !i.IsSentToKitchen))
+            {
+                await HandleSendToKitchenAsync();
+            }
+
+            if (ActiveOrderId > 0)
+            {
+                ShowPaymentModalState = true;
+            }
+            else
+            {
+                _ = ShowToastAsync("Không tìm thấy mã đơn hàng để mở thanh toán.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _ = ShowToastAsync("Lỗi khi chuẩn bị thanh toán: " + ex.Message);
+        }
+        finally
+        {
+            IsProcessing = false;
+        }
+    }
+
+    protected async Task HandlePaymentCompleted(bool isSuccess)
+    {
+        ShowPaymentModalState = false;
+        if (isSuccess)
+        {
+            _ = ShowToastAsync("Thanh toán đơn hàng thành công!");
+            await Task.Delay(300);
+            HandleHeaderBackNav();
         }
     }
 
@@ -1406,7 +1479,10 @@ public partial class PosMain : IAsyncDisposable
             {
                 await Http.PostAsync($"api/v1/pos/tables/{tId}/release", null);
             }
-            catch { }
+            catch (Exception exRel)
+            {
+                Console.WriteLine($"Could not release table {tId}: {exRel.Message}");
+            }
         }
 
         if (_hubConnection is not null)

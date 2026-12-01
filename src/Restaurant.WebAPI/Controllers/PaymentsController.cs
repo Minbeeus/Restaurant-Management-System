@@ -218,7 +218,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPost("customer-display/show/{orderId}")]
-    [AllowAnonymous]
+    [Authorize(Roles = SystemConstants.Roles.AdminManagerOrCashier)]
     public async Task<IActionResult> ShowOnCustomerDisplay(int orderId)
     {
         await _notificationService.NotifyCustomerDisplayOrderAsync(orderId);
@@ -226,7 +226,7 @@ public class PaymentsController : ControllerBase
     }
 
     [HttpPost("customer-display/reset")]
-    [AllowAnonymous]
+    [Authorize(Roles = SystemConstants.Roles.AdminManagerOrCashier)]
     public async Task<IActionResult> ResetCustomerDisplay()
     {
         await _notificationService.NotifyCustomerDisplayResetAsync();

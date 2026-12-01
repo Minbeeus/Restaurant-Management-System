@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
 using Restaurant.Application.DTOs;
 using Restaurant.Application.Interfaces;
+using Restaurant.Application.Resources;
+using Restaurant.Domain.Common;
 
 namespace Restaurant.WebAPI.Controllers;
 
@@ -11,18 +14,68 @@ namespace Restaurant.WebAPI.Controllers;
 public class LoyaltyController : ControllerBase
 {
     private readonly ILoyaltyService _loyaltyService;
+    private readonly IStringLocalizer<SharedResources> _localizer;
 
-    public LoyaltyController(ILoyaltyService loyaltyService)
+    public LoyaltyController(ILoyaltyService loyaltyService, IStringLocalizer<SharedResources> localizer)
     {
         _loyaltyService = loyaltyService;
+        _localizer = localizer;
     }
 
     [HttpGet("customers")]
-    [AllowAnonymous] // For Admin UI access simplicity in this phase
+    [Authorize(Roles = SystemConstants.Roles.AdminOrManager)]
     public async Task<IActionResult> GetCustomers()
     {
         var customers = await _loyaltyService.GetAllCustomersAsync();
         return Ok(customers);
+    }
+
+    [HttpPost("customers/{customerId:int}/point-adjustments")]
+    [Authorize(Roles = SystemConstants.Roles.Admin)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AdjustCustomerPointsAsync(int customerId,
+        [FromBody] CustomerPointsAdjustmentRequest request,
+        [FromHeader(Name = CustomerPointsAdjustmentRequest.IDEMPOTENCY_HEADER)] Guid operationId,
+        CancellationToken cancellationToken)
+    {
+        if (operationId.Version != 4)
+        {
+            return BadRequest(new { success = false, data = (object?)null,
+                error = new { code = "INVALID_IDEMPOTENCY_KEY", message = _localizer["Customer_Adjust_Key_Error"].Value },
+                traceId = HttpContext.TraceIdentifier });
+        }
+
+        var customer = await _loyaltyService.AdjustCustomerPointsAsync(customerId, request, operationId,
+            cancellationToken);
+        return customer is null ? NotFound() : Ok(new { success = true, data = customer, error = (object?)null });
+    }
+
+    [HttpDelete("customers/{customerId:int}")]
+    [Authorize(Roles = SystemConstants.Roles.Admin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeactivateCustomerAsync(int customerId, CancellationToken cancellationToken)
+    {
+        var deactivated = await _loyaltyService.DeactivateCustomerAsync(customerId, cancellationToken);
+        return deactivated ? NoContent() : NotFound();
+    }
+
+    [HttpPut("customers/{customerId:int}/reactivate")]
+    [Authorize(Roles = SystemConstants.Roles.Admin)]
+    public async Task<IActionResult> ReactivateCustomerAsync(int customerId, CancellationToken cancellationToken)
+    {
+        return await _loyaltyService.ReactivateCustomerAsync(customerId, cancellationToken)
+            ? NoContent() : NotFound();
+    }
+
+    [HttpGet("customers/{customerId:int}/points-history")]
+    [Authorize(Roles = SystemConstants.Roles.AdminOrManager)]
+    public async Task<IActionResult> GetPointsHistoryAsync(int customerId, CancellationToken cancellationToken)
+    {
+        return Ok(await _loyaltyService.GetCustomerPointsHistoryAsync(customerId, cancellationToken));
     }
 
     [HttpGet("customers/by-phone/{phoneNumber}")]

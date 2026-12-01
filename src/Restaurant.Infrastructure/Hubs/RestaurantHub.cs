@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Restaurant.Application.Interfaces;
+using Restaurant.Domain.Common;
 
 namespace Restaurant.Infrastructure.Hubs;
 
@@ -76,11 +77,37 @@ public class RestaurantHub : Hub<IRestaurantHubClient>
 
     public async Task SendCustomerDisplayOrder(int orderId)
     {
+        var role = Context.User?.FindFirstValue(ClaimTypes.Role);
+        var isAuthorizedRole = !string.IsNullOrEmpty(role) && (
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("Manager", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("Cashier", StringComparison.OrdinalIgnoreCase));
+
+        var clientType = Context.GetHttpContext()?.Request.Query["clientType"].ToString();
+
+        if (!isAuthorizedRole && clientType != "pos")
+        {
+            throw new HubException("Unauthorized: Chỉ thu ngân hoặc quản lý mới có quyền điều khiển màn hình hiển thị.");
+        }
+
         await Clients.All.ReceiveCustomerDisplayOrder(orderId);
     }
 
     public async Task SendCustomerDisplayReset()
     {
+        var role = Context.User?.FindFirstValue(ClaimTypes.Role);
+        var isAuthorizedRole = !string.IsNullOrEmpty(role) && (
+            role.Equals("Admin", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("Manager", StringComparison.OrdinalIgnoreCase) ||
+            role.Equals("Cashier", StringComparison.OrdinalIgnoreCase));
+
+        var clientType = Context.GetHttpContext()?.Request.Query["clientType"].ToString();
+
+        if (!isAuthorizedRole && clientType != "pos")
+        {
+            throw new HubException("Unauthorized: Chỉ thu ngân hoặc quản lý mới có quyền điều khiển màn hình hiển thị.");
+        }
+
         await Clients.All.ReceiveCustomerDisplayReset();
     }
 }
